@@ -1,0 +1,90 @@
+{
+  "menu": [
+    {
+      "url": "/",
+      "name": "Dashboard",
+      "icon": "menu-icon icon-base bx bx-home-circle",
+      "slug": "dashboard"
+    },
+    {
+      "name": "Master Data",
+      "icon": "menu-icon icon-base bx bx-grid-alt",
+      "slug": ["companies", "dealer-locations", "segments", "transmissions", "fuel-types", "vehicle-models"],
+      "submenu": [
+        {
+          "url": "/companies",
+          "name": "Companies",
+          "slug": "companies.index",
+          "icon": "menu-icon icon-base bx bx-building-house"
+        },
+        {
+          "url": "/dealer-locations",
+          "name": "Dealer Locations",
+          "slug": "dealer-locations.index",
+          "icon": "menu-icon icon-base bx bx-map-pin"
+        },
+        {
+          "url": "/segments",
+          "name": "Segments",
+          "slug": "segments.index",
+          "icon": "menu-icon icon-base bx bx-category-alt"
+        },
+        {
+          "url": "/transmissions",
+          "name": "Transmissions",
+          "slug": "transmissions.index",
+          "icon": "menu-icon icon-base bx bx bx-cog"
+        },
+        {
+          "url": "/fuel-types",
+          "name": "Fuel Types",
+          "slug": "fuel-types.index",
+          "icon": "menu-icon icon-base bx bx-gas-pump"
+        },
+        {
+          "url": "/vehicle-models",
+          "name": "Vehicle Models",
+          "slug": "vehicle-models.index",
+          "icon": "menu-icon icon-base bx bx-car"
+        }
+      ]
+    },
+    {
+      "name": "Lead",
+      "icon": "menu-icon icon-base bx bx-user-check",
+      "slug": ["lead-types", "lead-sources", "lead-type-simple", "lead-status", "status-source"],
+      "submenu": [
+        {
+          "url": "/lead-types",
+          "name": "Enquiry Type",
+          "slug": "lead-types.index",
+          "icon": "menu-icon icon-base bx bx-list-ol"
+        },
+        {
+          "url": "/lead-sources",
+          "name": "Lead Source",
+          "slug": "lead-sources.index",
+          "icon": "menu-icon icon-base bx bx-radar"
+        },
+        {
+          "url": "/lead-type-simple",
+          "name": "Lead Type",
+          "slug": "lead-type-simple.index",
+          "icon": "menu-icon icon-base bx bx-tag"
+        },
+        {
+          "url": "/lead-status",
+          "name": "Lead Status",
+          "slug": "lead-status.index",
+          "icon": "menu-icon icon-base bx bx-check-circle"
+        },
+        {
+          "url": "/status-source",
+          "name": "Status Source",
+          "slug": "status-source.index",
+          "icon": "menu-icon icon-base bx bx-list-check"
+        }
+      ]
+    }
+  ]
+}
