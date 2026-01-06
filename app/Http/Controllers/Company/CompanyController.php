@@ -10,7 +10,7 @@ class CompanyController extends Controller
 {
     public function index()
     {
-        $companies = Company::active()->latest()->paginate(10);
+        $companies = Company::latest()->paginate(10);
         return view('companies.index', compact('companies'));
     }
 
@@ -37,7 +37,7 @@ class CompanyController extends Controller
 
         Company::create($validated);
 
-        return redirect()->route('master-data.companies.index')
+        return redirect()->route('companies.index')
             ->with('success', 'Company created successfully.');
     }
 
@@ -69,7 +69,7 @@ class CompanyController extends Controller
 
         $company->update($validated);
 
-        return redirect()->route('master-data.companies.index')
+        return redirect()->route('companies.index')
             ->with('success', 'Company updated successfully.');
     }
 
@@ -81,7 +81,7 @@ class CompanyController extends Controller
 
         $company->delete();
 
-        return redirect()->route('master-data.companies.index')
+        return redirect()->route('companies.index')
             ->with('success', 'Company deleted successfully.');
     }
 }

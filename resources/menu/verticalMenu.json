@@ -14,37 +14,37 @@
         {
           "url": "/companies",
           "name": "Companies",
-          "slug": "companies.index",
+          "slug": "companies",
           "icon": "menu-icon icon-base bx bx-building-house"
         },
         {
           "url": "/dealer-locations",
           "name": "Dealer Locations",
-          "slug": "dealer-locations.index",
+          "slug": "dealer-locations",
           "icon": "menu-icon icon-base bx bx-map-pin"
         },
         {
           "url": "/segments",
           "name": "Segments",
-          "slug": "segments.index",
+          "slug": "segments",
           "icon": "menu-icon icon-base bx bx-category-alt"
         },
         {
           "url": "/transmissions",
           "name": "Transmissions",
-          "slug": "transmissions.index",
+          "slug": "transmissions",
           "icon": "menu-icon icon-base bx bx bx-cog"
         },
         {
           "url": "/fuel-types",
           "name": "Fuel Types",
-          "slug": "fuel-types.index",
+          "slug": "fuel-types",
           "icon": "menu-icon icon-base bx bx-gas-pump"
         },
         {
           "url": "/vehicle-models",
           "name": "Vehicle Models",
-          "slug": "vehicle-models.index",
+          "slug": "vehicle-models",
           "icon": "menu-icon icon-base bx bx-car"
         }
       ]
@@ -57,32 +57,59 @@
         {
           "url": "/lead-types",
           "name": "Enquiry Type",
-          "slug": "lead-types.index",
+          "slug": "lead-types",
           "icon": "menu-icon icon-base bx bx-list-ol"
         },
         {
           "url": "/lead-sources",
           "name": "Lead Source",
-          "slug": "lead-sources.index",
+          "slug": "lead-sources",
           "icon": "menu-icon icon-base bx bx-radar"
         },
         {
           "url": "/lead-type-simple",
           "name": "Lead Type",
-          "slug": "lead-type-simple.index",
+          "slug": "lead-type-simple",
           "icon": "menu-icon icon-base bx bx-tag"
         },
         {
           "url": "/lead-status",
           "name": "Lead Status",
-          "slug": "lead-status.index",
+          "slug": "lead-status",
           "icon": "menu-icon icon-base bx bx-check-circle"
         },
         {
           "url": "/status-source",
           "name": "Status Source",
-          "slug": "status-source.index",
+          "slug": "status-source",
           "icon": "menu-icon icon-base bx bx-list-check"
+        }
+      ]
+    },
+    {
+      "name": "Setting",
+      "icon": "menu-icon icon-base bx bx-cog",
+      "slug": [
+        "users",
+        "roles",
+        "permissions",
+        "branches"
+      ],
+      "submenu": [
+        {
+          "url": "users",
+          "name": "Users",
+          "slug": "users"
+        },
+        {
+          "url": "roles",
+          "name": "Roles",
+          "slug": "roles"
+        },
+        {
+          "url": "permissions",
+          "name": "Permissions",
+          "slug": "permissions"
         }
       ]
     }

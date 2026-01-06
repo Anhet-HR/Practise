@@ -41,6 +41,8 @@
 
     <!-- Include Scripts -->
     @include('layouts/sections/scripts')
+
+    @stack('scripts')z
 </body>
 
 </html>
