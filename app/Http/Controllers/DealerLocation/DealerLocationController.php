@@ -43,7 +43,7 @@ class DealerLocationController extends Controller
 
         DealerLocation::create($validated);
 
-        return redirect()->route('master-data.dealer-locations.index')
+        return redirect()->route('dealer-locations.index')
             ->with('success', 'Dealer location created successfully.');
     }
 
@@ -75,7 +75,7 @@ class DealerLocationController extends Controller
 
         $dealerLocation->update($validated);
 
-        return redirect()->route('master-data.dealer-locations.index')
+        return redirect()->route('dealer-locations.index')
             ->with('success', 'Dealer location updated successfully.');
     }
 
@@ -87,7 +87,7 @@ class DealerLocationController extends Controller
 
         $dealerLocation->delete();
 
-        return redirect()->route('master-data.dealer-locations.index')
+        return redirect()->route('dealer-locations.index')
             ->with('success', 'Dealer location deleted successfully.');
     }
 }

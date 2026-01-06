@@ -13,8 +13,8 @@
             <div class="card-header d-flex justify-content-between">
                 <h5 class="mb-0">Lead Type Details</h5>
                 <div>
-                    <a href="{{ url('/lead-type-simple/1/edit') }}" class="btn btn-warning">Edit</a>
-                    <a href="{{ url('/lead-type-simple') }}" class="btn btn-secondary">Back to list</a>
+                    <a href="{{ url('/lead-types/1/edit') }}" class="btn btn-warning">Edit</a>
+                    <a href="{{ url('/lead-types') }}" class="btn btn-secondary">Back to list</a>
                 </div>
             </div>
             <div class="card-body">
@@ -24,14 +24,9 @@
                             <strong>ID:</strong> 1
                         </div>
                         <div class="mb-3">
-                            <strong>Lead Type Name:</strong> Hot
+                            <strong>Lead Type Name:</strong> Walk-in
                         </div>
-                        <div class="mb-3">
-                            <strong>Created:</strong> 2 days ago
-                        </div>
-                        <div class="mb-3">
-                            <strong>Last Updated:</strong> 1 day ago
-                        </div>
+
                     </div>
                 </div>
             </div>

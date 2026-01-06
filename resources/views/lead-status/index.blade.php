@@ -10,7 +10,7 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between">
         <h5 class="mb-0">Lead Status List</h5>
-        <a href="{{ url('/lead-status/create') }}" class="btn btn-primary">
+        <a href="{{ route('lead-statuses.create') }}" class="btn btn-primary">
             Add Lead Status
         </a>
     </div>
@@ -24,24 +24,27 @@
                 </tr>
             </thead>
             <tbody>
+                @foreach($data as $status)
                 <tr>
-                    <td>1</td>
-                    <td><span class="badge bg-success">Active</span></td>
+                    <td>{{ $status->id }}</td>
                     <td>
-                        <a href="{{ url('/lead-status/1') }}" class="btn btn-sm btn-info">View</a>
-                        <a href="{{ url('/lead-status/1/edit') }}" class="btn btn-sm btn-warning">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete(1)">Delete</button>
+                        @if($status->name === 'active')
+                            <span class="badge bg-success">Active</span>
+                        @else
+                            <span class="badge bg-danger">Closed</span>
+                        @endif
+                    </td>
+                    <td>
+                       
+                        <a href="{{ route('lead-statuses.edit', $status->id) }}" class="btn btn-sm btn-warning">Edit</a>
+                        <form action="{{ route('lead-statuses.destroy', $status->id) }}" method="POST" class="d-inline" id="delete-form-{{ $status->id }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ $status->id }})">Delete</button>
+                        </form>
                     </td>
                 </tr>
-                <tr>
-                    <td>2</td>
-                    <td><span class="badge bg-danger">Closed</span></td>
-                    <td>
-                        <a href="{{ url('/lead-status/2') }}" class="btn btn-sm btn-info">View</a>
-                        <a href="{{ url('/lead-status/2/edit') }}" class="btn btn-sm btn-warning">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete(2)">Delete</button>
-                    </td>
-                </tr>
+                @endforeach
             </tbody>
         </table>
     </div>
@@ -49,11 +52,19 @@
 
 <script>
 function confirmDelete(id) {
-    if (confirm('Are you sure you want to delete this lead status?')) {
-        alert('Lead status deleted successfully!');
-        // Here you would typically make an AJAX call to delete the item
-        // For now, we'll just show a success message
-    }
+    Swal.fire({
+        title: 'Are you sure?',
+        text: "You won't be able to revert this!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            document.getElementById('delete-form-' + id).submit();
+        }
+    });
 }
 </script>
 @endsection

@@ -165,10 +165,10 @@
                                         <li><a class="dropdown-item" href="{{ route('dealer-locations.edit', $location) }}">
                                             <i class="bx bx-edit me-1"></i> Edit</a></li>
                                         <li>
-                                            <form method="POST" action="{{ route('dealer-locations.destroy', $location) }}" class="d-inline">
+                                            <form method="POST" action="{{ route('dealer-locations.destroy', $location) }}" class="d-inline delete-form">
                                                 @csrf @method('DELETE')
-                                                <button type="submit" class="dropdown-item text-danger" onclick="return confirm('Delete this location?')">
-                                                    <i class="bx bx-trash me-1"></i> Delete
+                                                <button type="submit" class="dropdown-item text-danger">
+                                                    <i class="bx bx-trash me-2"></i>Delete
                                                 </button>
                                             </form>
                                         </li>
@@ -202,6 +202,30 @@
 
 @section('page-script')
 <script>
+
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.delete-form').forEach(form => {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Yes, delete it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+});
+
 $(function() {
     const table = $('#dealerLocationsTable').DataTable({
         pageLength: 10,

@@ -29,7 +29,7 @@ class FuelTypeController extends Controller
 
         FuelType::create($validated);
 
-        return redirect()->route('master-data.fuel-types.index')
+        return redirect()->route('fuel-types.index')
             ->with('success', 'Fuel type created successfully.');
     }
 
@@ -52,7 +52,7 @@ class FuelTypeController extends Controller
 
         $fuelType->update($validated);
 
-        return redirect()->route('master-data.fuel-types.index')
+        return redirect()->route('fuel-types.index')
             ->with('success', 'Fuel type updated successfully.');
     }
 
@@ -64,7 +64,7 @@ class FuelTypeController extends Controller
 
         $fuelType->delete();
 
-        return redirect()->route('master-data.fuel-types.index')
+        return redirect()->route('fuel-types.index')
             ->with('success', 'Fuel type deleted successfully.');
     }
 }

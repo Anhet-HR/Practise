@@ -57,7 +57,7 @@ class VehicleModelController extends Controller
 
         VehicleModel::create($validated);
 
-        return redirect()->route('master-data.vehicle-models.index')
+        return redirect()->route('vehicle-models.index')
             ->with('success', 'Vehicle model created successfully.');
     }
 
@@ -95,7 +95,7 @@ class VehicleModelController extends Controller
 
         $vehicleModel->update($validated);
 
-        return redirect()->route('master-data.vehicle-models.index')
+        return redirect()->route('vehicle-models.index')
             ->with('success', 'Vehicle model updated successfully.');
     }
 
@@ -103,7 +103,7 @@ class VehicleModelController extends Controller
     {
         $vehicleModel->delete();
 
-        return redirect()->route('master-data.vehicle-models.index')
+        return redirect()->route('vehicle-models.index')
             ->with('success', 'Vehicle model deleted successfully.');
     }
 }

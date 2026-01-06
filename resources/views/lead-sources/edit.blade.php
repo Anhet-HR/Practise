@@ -12,62 +12,59 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between">
                 <h5 class="mb-0">Edit Lead Source</h5>
-                <a href="{{ url('/lead-sources') }}" class="btn btn-secondary">
+                <a href="{{ route('lead-sources.index') }}" class="btn btn-secondary">
                     Back to list
                 </a>
             </div>
             <div class="card-body">
-                <form id="leadSourceForm" onsubmit="handleSubmit(event)">
-                    <input type="hidden" id="lead_source_id" value="1">
-                    
+                <form method="POST" action="{{ route('lead-sources.update', $leadSource->id) }}">
+                    @csrf
+                    @method('PUT')
+
                     <div class="mb-3">
                         <label class="form-label" for="campaign">Campaign <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="campaign" name="campaign" required 
-                               value="Outbound Calls" placeholder="Enter campaign name">
+                        <input type="text" class="form-control @error('campaign') is-invalid @enderror" 
+                               id="campaign" name="campaign" value="{{ old('campaign', $leadSource->campaign) }}" 
+                               placeholder="Enter campaign name" required>
+                        @error('campaign')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label" for="enquiry_type">Enquiry Type <span class="text-danger">*</span></label>
-                        <select class="form-select" id="enquiry_type" name="enquiry_type" required>
+                        <label class="form-label" for="enquiry_type_id">Enquiry Type <span class="text-danger">*</span></label>
+                        <select class="form-select @error('enquiry_type_id') is-invalid @enderror" 
+                                id="enquiry_type_id" name="enquiry_type_id" required>
                             <option value="">Select Enquiry Type</option>
-                            <option value="tele_in" selected>Tele-In</option>
-                            <option value="digital">Digital</option>
-                            <option value="walk_in">Walk-In</option>
-                            <option value="field">Field</option>
+                            @foreach($enquiryTypes as $type)
+                                <option value="{{ $type->id }}" 
+                                    {{ old('enquiry_type_id', $leadSource->enquiry_type_id) == $type->id ? 'selected' : '' }}>
+                                    {{ $type->name }}
+                                </option>
+                            @endforeach
                         </select>
+                        @error('enquiry_type_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="pt-3">
                         <button type="submit" class="btn btn-primary">
                             Update Lead Source
                         </button>
-                        <a href="{{ url('/lead-sources') }}" class="btn btn-secondary">
+                        <a href="{{ route('lead-sources.index') }}" class="btn btn-secondary">
                             Cancel
                         </a>
                     </div>
+
+                    @if(session('success'))
+                        <div class="alert alert-success mt-3">
+                            {{ session('success') }}
+                        </div>
+                    @endif
                 </form>
             </div>
         </div>
     </div>
 </div>
-@endsection
-
-@section('page-script')
-<script>
-function handleSubmit(event) {
-    event.preventDefault();
-    
-    const campaign = document.getElementById('campaign').value;
-    const enquiryType = document.getElementById('enquiry_type').value;
-    const id = document.getElementById('lead_source_id').value;
-    
-    if(campaign.trim() === '' || enquiryType === '') {
-        alert('Please fill all required fields');
-        return;
-    }
-    
-    alert('Lead Source updated successfully!\nID: ' + id + '\nCampaign: ' + campaign + '\nEnquiry Type: ' + enquiryType);
-    window.location.href = '{{ url("/lead-sources") }}';
-}
-</script>
 @endsection

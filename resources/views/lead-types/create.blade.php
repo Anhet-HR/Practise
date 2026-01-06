@@ -2,10 +2,6 @@
 
 @section('title', 'Create Lead Type')
 
-@section('page-style')
-<link rel="stylesheet" href="{{ asset('assets/vendor/libs/formvalidation/formValidation.min.css') }}">
-@endsection
-
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
     Create Lead Type
@@ -16,47 +12,41 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between">
                 <h5 class="mb-0">New Lead Type</h5>
-                <a href="{{ url('/lead-types') }}" class="btn btn-secondary">
+                <a href="{{ route('lead-types.index') }}" class="btn btn-secondary">
                     Back to list
                 </a>
             </div>
             <div class="card-body">
-                <form id="leadTypeForm" onsubmit="handleSubmit(event)">
+                <form method="POST" action="{{ route('lead-types.store') }}">
+                    @csrf
+
                     <div class="mb-3">
                         <label class="form-label" for="name">Lead Type Name <span class="text-danger">*</span></label>
-                        <input type="text" class="form-control" id="name" name="name" required 
-                               placeholder="Enter lead type name">
+                        <input type="text" class="form-control @error('name') is-invalid @enderror" 
+                               id="name" name="name" value="{{ old('name') }}" 
+                               placeholder="Enter lead type name" required>
+                        @error('name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="pt-3">
                         <button type="submit" class="btn btn-primary">
                             Create Lead Type
                         </button>
-                        <a href="{{ url('/lead-types') }}" class="btn btn-secondary">
+                        <a href="{{ route('lead-types.index') }}" class="btn btn-secondary">
                             Cancel
                         </a>
                     </div>
+
+                    @if(session('success'))
+                        <div class="alert alert-success mt-3">
+                            {{ session('success') }}
+                        </div>
+                    @endif
                 </form>
             </div>
         </div>
     </div>
 </div>
-@endsection
-
-@section('page-script')
-<script>
-function handleSubmit(event) {
-    event.preventDefault();
-    
-    const name = document.getElementById('name').value;
-    
-    if(name.trim() === '') {
-        alert('Please enter a lead type name');
-        return;
-    }
-    
-    alert('Lead Type created successfully!\nName: ' + name);
-    window.location.href = '{{ url("/lead-types") }}';
-}
-</script>
 @endsection

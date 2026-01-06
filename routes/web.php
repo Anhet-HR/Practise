@@ -20,6 +20,11 @@ use App\Http\Controllers\layouts\Container;
 use App\Http\Controllers\layouts\Fluid;
 use App\Http\Controllers\layouts\WithoutMenu;
 use App\Http\Controllers\layouts\WithoutNavbar;
+use App\Http\Controllers\Lead\EnquiryTypeController;
+use App\Http\Controllers\Lead\LeadSourceController;
+use App\Http\Controllers\Lead\LeadStatusController;
+use App\Http\Controllers\Lead\LeadTypeController;
+use App\Http\Controllers\Lead\StatusSourceController;
 use App\Http\Controllers\pages\AccountSettingsAccount;
 use App\Http\Controllers\pages\AccountSettingsConnections;
 use App\Http\Controllers\pages\AccountSettingsNotifications;
@@ -49,8 +54,6 @@ use App\Http\Controllers\user_interface\Progress;
 use App\Http\Controllers\user_interface\Spinners;
 use App\Http\Controllers\user_interface\TabsPills;
 use App\Http\Controllers\user_interface\Toasts;
-
-// roles and permission controller
 use App\Http\Controllers\user_interface\TooltipsPopovers;
 use App\Http\Controllers\user_interface\Typography;
 use App\Http\Controllers\VehicleModel\VehicleModelController;
@@ -146,136 +149,271 @@ Route::middleware(['auth'])->group(function () {
     Route::post('users/{user}/roles', [UserRoleController::class, 'update'])->name('users.roles.update')->middleware('permission:users:edit');
 
     // ========== DEALER LOCATION ==========
-    Route::get('/dealer-locations', [DealerLocationController::class, 'index'])->name('dealer-locations.index');
-    Route::get('/dealer-locations/create', [DealerLocationController::class, 'create'])->name('dealer-locations.create');
-    Route::post('/dealer-locations', [DealerLocationController::class, 'store'])->name('dealer-locations.store');
-    Route::get('/dealer-locations/{dealerLocation}', [DealerLocationController::class, 'show'])->name('dealer-locations.show');
-    Route::get('/dealer-locations/{dealerLocation}/edit', [DealerLocationController::class, 'edit'])->name('dealer-locations.edit');
-    Route::put('/dealer-locations/{dealerLocation}', [DealerLocationController::class, 'update'])->name('dealer-locations.update');
-    Route::delete('/dealer-locations/{dealerLocation}', [DealerLocationController::class, 'destroy'])->name('dealer-locations.destroy');
+    Route::prefix('dealer-locations')->name('dealer-locations.')->group(function () {
+
+        Route::get('/', [DealerLocationController::class, 'index'])->name('index')->middleware('permission:dealer-locations:view');
+        Route::get('create', [DealerLocationController::class, 'create'])->name('create')->middleware('permission:dealer-locations:create');
+        Route::post('/', [DealerLocationController::class, 'store'])->name('store')->middleware('permission:dealer-locations:create');
+        Route::get('/{dealerLocation}', [DealerLocationController::class, 'show'])->name('show')->middleware('permission:dealer-locations:view');
+        Route::get('/{dealerLocation}/edit', [DealerLocationController::class, 'edit'])->name('edit')->middleware('permission:dealer-locations:edit');
+        Route::put('/{dealerLocation}', [DealerLocationController::class, 'update'])->name('update')->middleware('permission:dealer-locations:edit');
+        Route::delete('/{dealerLocation}', [DealerLocationController::class, 'destroy'])->name('destroy')->middleware('permission:dealer-locations:delete');
+
+    });
 
     // ========== SEGMENTS ==========
-    Route::get('/segments', [SegmentController::class, 'index'])->name('segments.index');
-    Route::get('/segments/create', [SegmentController::class, 'create'])->name('segments.create');
-    Route::post('/segments', [SegmentController::class, 'store'])->name('segments.store');
-    Route::get('/segments/{segment}', [SegmentController::class, 'show'])->name('segments.show');
-    Route::get('/segments/{segment}/edit', [SegmentController::class, 'edit'])->name('segments.edit');
-    Route::put('/segments/{segment}', [SegmentController::class, 'update'])->name('segments.update');
-    Route::delete('/segments/{segment}', [SegmentController::class, 'destroy'])->name('segments.destroy');
-    Route::get('segments/check-code/{code}', [SegmentController::class, 'checkCode'])->name('segments.check-code');
+
+    Route::prefix('segments')->name('segments.')->group(function () {
+
+        Route::get('/', [SegmentController::class, 'index'])->name('index')->middleware('permission:segments:view');
+        Route::get('/create', [SegmentController::class, 'create'])->name('create')->middleware('permission:segments:create');
+        Route::post('/', [SegmentController::class, 'store'])->name('store')->middleware('permission:segments:create');
+        Route::get('/{segment}', [SegmentController::class, 'show'])->name('show')->middleware('permission:segments:view');
+        Route::get('/{segment}/edit', [SegmentController::class, 'edit'])->name('edit')->middleware('permission:segments:edit');
+        Route::put('/{segment}', [SegmentController::class, 'update'])->name('update')->middleware('permission:segments:edit');
+        Route::delete('/{segment}', [SegmentController::class, 'destroy'])->name('destroy')->middleware('permission:segments:delete');
+        Route::get('/check-code/{code}', [SegmentController::class, 'checkCode'])->name('check-code')->middleware('permission:segments:checkcode');
+
+    });
 
     // ========== TRANSMISSIONS ==========
-    Route::get('/transmissions', [TransmissionController::class, 'index'])->name('transmissions.index');
-    Route::get('/transmissions/create', [TransmissionController::class, 'create'])->name('transmissions.create');
-    Route::post('/transmissions', [TransmissionController::class, 'store'])->name('transmissions.store');
-    Route::get('/transmissions/{transmission}', [TransmissionController::class, 'show'])->name('transmissions.show');
-    Route::get('/transmissions/{transmission}/edit', [TransmissionController::class, 'edit'])->name('transmissions.edit');
-    Route::put('/transmissions/{transmission}', [TransmissionController::class, 'update'])->name('transmissions.update');
-    Route::delete('/transmissions/{transmission}', [TransmissionController::class, 'destroy'])->name('transmissions.destroy');
+    Route::prefix('transmissions')->name('transmissions.')->group(function () {
+
+        Route::get('/', [TransmissionController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:transmissions:view');
+
+        Route::get('/create', [TransmissionController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:transmissions:create');
+
+        Route::post('/', [TransmissionController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:transmissions:create');
+
+        Route::get('/{transmission}', [TransmissionController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:transmissions:view');
+
+        Route::get('/{transmission}/edit', [TransmissionController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:transmissions:edit');
+
+        Route::put('/{transmission}', [TransmissionController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:transmissions:edit');
+
+        Route::delete('/{transmission}', [TransmissionController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:transmissions:delete');
+
+    });
 
     // ========== FUEL TYPES ==========
-    Route::get('/fuel-types', [FuelTypeController::class, 'index'])->name('fuel-types.index');
-    Route::get('/fuel-types/create', [FuelTypeController::class, 'create'])->name('fuel-types.create');
-    Route::post('/fuel-types', [FuelTypeController::class, 'store'])->name('fuel-types.store');
-    Route::get('/fuel-types/{fuelType}', [FuelTypeController::class, 'show'])->name('fuel-types.show');
-    Route::get('/fuel-types/{fuelType}/edit', [FuelTypeController::class, 'edit'])->name('fuel-types.edit');
-    Route::put('/fuel-types/{fuelType}', [FuelTypeController::class, 'update'])->name('fuel-types.update');
-    Route::delete('/fuel-types/{fuelType}', [FuelTypeController::class, 'destroy'])->name('fuel-types.destroy');
+    Route::prefix('fuel-types')->name('fuel-types.')->group(function () {
+
+        Route::get('/', [FuelTypeController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:fuel-types:view');
+
+        Route::get('/create', [FuelTypeController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:fuel-types:create');
+
+        Route::post('/', [FuelTypeController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:fuel-types:create');
+
+        Route::get('/{fuelType}', [FuelTypeController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:fuel-types:view');
+
+        Route::get('/{fuelType}/edit', [FuelTypeController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:fuel-types:edit');
+
+        Route::put('/{fuelType}', [FuelTypeController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:fuel-types:edit');
+
+        Route::delete('/{fuelType}', [FuelTypeController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:fuel-types:delete');
+
+    });
 
     // ========== VEHICLE MODELS ==========
-    Route::get('/vehicle-models', [VehicleModelController::class, 'index'])->name('vehicle-models.index');
-    Route::get('/vehicle-models/create', [VehicleModelController::class, 'create'])->name('vehicle-models.create');
-    Route::post('/vehicle-models', [VehicleModelController::class, 'store'])->name('vehicle-models.store');
-    Route::get('/vehicle-models/{vehicleModel}', [VehicleModelController::class, 'show'])->name('vehicle-models.show');
-    Route::get('/vehicle-models/{vehicleModel}/edit', [VehicleModelController::class, 'edit'])->name('vehicle-models.edit');
-    Route::put('/vehicle-models/{vehicleModel}', [VehicleModelController::class, 'update'])->name('vehicle-models.update');
-    Route::delete('/vehicle-models/{vehicleModel}', [VehicleModelController::class, 'destroy'])->name('vehicle-models.destroy');
+    Route::prefix('vehicle-models')->name('vehicle-models.')->group(function () {
 
-    // ========== LEAD TYPES (STATIC VIEWS) ==========
-    Route::get('/lead-types', function () {
-        return view('lead-types.index');
-    })->name('lead-types.index');
+        Route::get('/', [VehicleModelController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:vehicle-models:view');
 
-    Route::get('/lead-types/create', function () {
-        return view('lead-types.create');
-    })->name('lead-types.create');
+        Route::get('/create', [VehicleModelController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:vehicle-models:create');
 
-    Route::get('/lead-types/{id}', function ($id) {
-        return view('lead-types.show');
-    })->name('lead-types.show');
+        Route::post('/', [VehicleModelController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:vehicle-models:create');
 
-    Route::get('/lead-types/{id}/edit', function ($id) {
-        return view('lead-types.edit');
-    })->name('lead-types.edit');
+        Route::get('/{vehicleModel}', [VehicleModelController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:vehicle-models:view');
 
-    // ========== LEAD SOURCES (STATIC VIEWS) ==========
-    Route::get('/lead-sources', function () {
-        return view('lead-sources.index');
-    })->name('lead-sources.index');
+        Route::get('/{vehicleModel}/edit', [VehicleModelController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:vehicle-models:edit');
 
-    Route::get('/lead-sources/create', function () {
-        return view('lead-sources.create');
-    })->name('lead-sources.create');
+        Route::put('/{vehicleModel}', [VehicleModelController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:vehicle-models:edit');
 
-    Route::get('/lead-sources/{id}', function ($id) {
-        return view('lead-sources.show');
-    })->name('lead-sources.show');
+        Route::delete('/{vehicleModel}', [VehicleModelController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:vehicle-models:delete');
 
-    Route::get('/lead-sources/{id}/edit', function ($id) {
-        return view('lead-sources.edit');
-    })->name('lead-sources.edit');
+    });
 
-    // ========== LEAD TYPE SIMPLE (STATIC VIEWS) ==========
-    Route::get('/lead-type-simple', function () {
-        return view('lead-type-simple.index');
-    })->name('lead-type-simple.index');
+    // ========== ENQUIRY TYPES ==========
+    Route::prefix('enquiry-types')->name('enquiry-types.')->group(function () {
 
-    Route::get('/lead-type-simple/create', function () {
-        return view('lead-type-simple.create');
-    })->name('lead-type-simple.create');
+        Route::get('/', [EnquiryTypeController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:enquiry-types:view');
 
-    Route::get('/lead-type-simple/{id}', function ($id) {
-        return view('lead-type-simple.show');
-    })->name('lead-type-simple.show');
+        Route::get('/create', [EnquiryTypeController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:enquiry-types:create');
 
-    Route::get('/lead-type-simple/{id}/edit', function ($id) {
-        return view('lead-type-simple.edit');
-    })->name('lead-type-simple.edit');
+        Route::post('/', [EnquiryTypeController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:enquiry-types:create');
 
-    // ========== LEAD STATUS (STATIC VIEWS) ==========
-    Route::get('/lead-status', function () {
-        return view('lead-status.index');
-    })->name('lead-status.index');
+        Route::get('/{enquiryType}/edit', [EnquiryTypeController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:enquiry-types:edit');
 
-    Route::get('/lead-status/create', function () {
-        return view('lead-status.create');
-    })->name('lead-status.create');
+        Route::put('/{enquiryType}', [EnquiryTypeController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:enquiry-types:edit');
 
-    Route::get('/lead-status/{id}', function ($id) {
-        return view('lead-status.show');
-    })->name('lead-status.show');
+        Route::delete('/{enquiryType}', [EnquiryTypeController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:enquiry-types:delete');
+    });
 
-    Route::get('/lead-status/{id}/edit', function ($id) {
-        return view('lead-status.edit');
-    })->name('lead-status.edit');
+    // ========== LEAD TYPES ==========
+    Route::prefix('lead-types')->name('lead-types.')->group(function () {
 
-    // ========== STATUS SOURCE (STATIC VIEWS) ==========
-    Route::get('/status-source', function () {
-        return view('status-source.index');
-    })->name('status-source.index');
+        Route::get('/', [LeadTypeController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:lead-types:view');
 
-    Route::get('/status-source/create', function () {
-        return view('status-source.create');
-    })->name('status-source.create');
+        Route::get('/create', [LeadTypeController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:lead-types:create');
 
-    Route::get('/status-source/{id}', function ($id) {
-        return view('status-source.show');
-    })->name('status-source.show');
+        Route::post('/', [LeadTypeController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:lead-types:create');
 
-    Route::get('/status-source/{id}/edit', function ($id) {
-        return view('status-source.edit');
-    })->name('status-source.edit');
+        Route::get('/{leadType}/edit', [LeadTypeController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:lead-types:edit');
 
+        Route::put('/{leadType}', [LeadTypeController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:lead-types:edit');
+
+        Route::delete('/{leadType}', [LeadTypeController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:lead-types:delete');
+    });
+
+    // ========== LEAD STATUSES ==========
+    Route::prefix('lead-statuses')->name('lead-statuses.')->group(function () {
+
+        Route::get('/', [LeadStatusController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:lead-statuses:view');
+
+        Route::get('/create', [LeadStatusController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:lead-statuses:create');
+
+        Route::post('/', [LeadStatusController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:lead-statuses:create');
+
+        Route::get('/{leadStatus}/edit', [LeadStatusController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:lead-statuses:edit');
+
+        Route::put('/{leadStatus}', [LeadStatusController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:lead-statuses:edit');
+
+        Route::delete('/{leadStatus}', [LeadStatusController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:lead-statuses:delete');
+    });
+
+    // ========== LEAD SOURCES ==========
+    Route::prefix('lead-sources')->name('lead-sources.')->group(function () {
+
+        Route::get('/', [LeadSourceController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:lead-sources:view');
+
+        Route::get('/create', [LeadSourceController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:lead-sources:create');
+
+        Route::post('/', [LeadSourceController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:lead-sources:create');
+
+        Route::get('/{leadSource}/edit', [LeadSourceController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:lead-sources:edit');
+
+        Route::put('/{leadSource}', [LeadSourceController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:lead-sources:edit');
+
+        Route::delete('/{leadSource}', [LeadSourceController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:lead-sources:delete');
+    });
+
+    // ========== STATUS SOURCES ==========
+    Route::prefix('status-sources')->name('status-sources.')->group(function () {
+
+        Route::get('/', [StatusSourceController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:status-sources:view');
+
+        Route::get('/create', [StatusSourceController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:status-sources:create');
+
+        Route::post('/', [StatusSourceController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:status-sources:create');
+
+        Route::get('/{statusSource}/edit', [StatusSourceController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:status-sources:edit');
+
+        Route::put('/{statusSource}', [StatusSourceController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:status-sources:edit');
+
+        Route::delete('/{statusSource}', [StatusSourceController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:status-sources:delete');
+    });
 });
 
 // cards

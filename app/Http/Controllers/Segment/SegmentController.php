@@ -62,7 +62,7 @@ class SegmentController extends Controller
 
         $segment->update($validated);
 
-        return redirect()->route('master-data.segments.index')
+        return redirect()->route('segments.index')
             ->with('success', 'Segment updated successfully.');
     }
 
@@ -75,7 +75,7 @@ class SegmentController extends Controller
 
         $segment->delete();
 
-        return redirect()->route('master-data.segments.index')
+        return redirect()->route('segments.index')
             ->with('success', 'Segment deleted successfully.');
     }
 }

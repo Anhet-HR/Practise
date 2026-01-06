@@ -30,7 +30,7 @@ class TransmissionController extends Controller
 
         Transmission::create($validated);
 
-        return redirect()->route('master-data.transmissions.index')
+        return redirect()->route('transmissions.index')
             ->with('success', 'Transmission created successfully.');
     }
 
@@ -53,7 +53,7 @@ class TransmissionController extends Controller
 
         $transmission->update($validated);
 
-        return redirect()->route('master-data.transmissions.index')
+        return redirect()->route('transmissions.index')
             ->with('success', 'Transmission updated successfully.');
     }
 
@@ -65,7 +65,7 @@ class TransmissionController extends Controller
 
         $transmission->delete();
 
-        return redirect()->route('master-data.transmissions.index')
+        return redirect()->route('transmissions.index')
             ->with('success', 'Transmission deleted successfully.');
     }
 }

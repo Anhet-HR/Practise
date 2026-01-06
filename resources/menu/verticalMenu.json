@@ -52,12 +52,12 @@
     {
       "name": "Lead",
       "icon": "menu-icon icon-base bx bx-user-check",
-      "slug": ["lead-types", "lead-sources", "lead-type-simple", "lead-status", "status-source"],
+      "slug": ["enquiry-types", "lead-sources", "lead-types", "lead-status", "status-source"],
       "submenu": [
         {
-          "url": "/lead-types",
+          "url": "/enquiry-types",
           "name": "Enquiry Type",
-          "slug": "lead-types",
+          "slug": "enquiry-types",
           "icon": "menu-icon icon-base bx bx-list-ol"
         },
         {
@@ -67,19 +67,19 @@
           "icon": "menu-icon icon-base bx bx-radar"
         },
         {
-          "url": "/lead-type-simple",
+          "url": "/lead-types",
           "name": "Lead Type",
-          "slug": "lead-type-simple",
+          "slug": "lead-types",
           "icon": "menu-icon icon-base bx bx-tag"
         },
         {
-          "url": "/lead-status",
+          "url": "/lead-statuses",
           "name": "Lead Status",
           "slug": "lead-status",
           "icon": "menu-icon icon-base bx bx-check-circle"
         },
         {
-          "url": "/status-source",
+          "url": "/status-sources",
           "name": "Status Source",
           "slug": "status-source",
           "icon": "menu-icon icon-base bx bx-list-check"

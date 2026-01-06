@@ -12,53 +12,44 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between">
                 <h5 class="mb-0">Edit Lead Status</h5>
-                <a href="{{ url('/lead-status') }}" class="btn btn-secondary">
+                <a href="{{ route('lead-statuses.index') }}" class="btn btn-secondary">
                     Back to list
                 </a>
             </div>
             <div class="card-body">
-                <form id="leadStatusForm" onsubmit="handleSubmit(event)">
-                    <input type="hidden" id="lead_status_id" value="1">
-                    
+                <form method="POST" action="{{ route('lead-statuses.update', $leadStatus->id) }}">
+                    @csrf
+                    @method('PUT')
+
                     <div class="mb-3">
                         <label class="form-label" for="status_name">Status Name <span class="text-danger">*</span></label>
-                        <select class="form-select" id="status_name" name="status_name" required>
+                        <select class="form-select @error('name') is-invalid @enderror" id="status_name" name="name" required>
                             <option value="">Select Status</option>
-                            <option value="active" selected>Active</option>
-                            <option value="closed">Closed</option>
+                            <option value="active" {{ $leadStatus->name === 'active' ? 'selected' : '' }}>Active</option>
+                            <option value="closed" {{ $leadStatus->name === 'closed' ? 'selected' : '' }}>Closed</option>
                         </select>
+                        @error('name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="pt-3">
                         <button type="submit" class="btn btn-primary">
                             Update Lead Status
                         </button>
-                        <a href="{{ url('/lead-status') }}" class="btn btn-secondary">
+                        <a href="{{ route('lead-statuses.index') }}" class="btn btn-secondary">
                             Cancel
                         </a>
                     </div>
+
+                    @if(session('success'))
+                        <div class="alert alert-success mt-3">
+                            {{ session('success') }}
+                        </div>
+                    @endif
                 </form>
             </div>
         </div>
     </div>
 </div>
-@endsection
-
-@section('page-script')
-<script>
-function handleSubmit(event) {
-    event.preventDefault();
-    
-    const statusName = document.getElementById('status_name').value;
-    const id = document.getElementById('lead_status_id').value;
-    
-    if(statusName === '') {
-        alert('Please select a status');
-        return;
-    }
-    
-    alert('Lead Status updated successfully!\nID: ' + id + '\nStatus: ' + statusName);
-    window.location.href = '{{ url("/lead-status") }}';
-}
-</script>
 @endsection

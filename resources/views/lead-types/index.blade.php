@@ -4,62 +4,43 @@
 
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
-  Enquiry Types
+  Lead Types
 </h4>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between">
-        <h5 class="mb-0">Enquiry Types List</h5>
-        <a href="{{ url('/lead-types/create') }}" class="btn btn-primary">
-            Add Enquiry Type
+        <h5 class="mb-0">Lead Types List</h5>
+        <a href="{{ route('lead-types.create') }}" class="btn btn-primary">
+            Add Lead Type
         </a>
     </div>
+
     <div class="table-responsive">
         <table class="table">
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Enquiry Type Name</th>
+                    <th>Lead Type Name</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
+                @forelse($data as $leadType)
                 <tr>
-                    <td>1</td>
-                    <td>Walk-In</td>
+                    <td>{{ $leadType->id }}</td>
+                    <td>{{ $leadType->name }}</td>
                     <td>
-                        <a href="{{ url('/lead-types/1') }}" class="btn btn-sm btn-info">View</a>
-                        <a href="{{ url('/lead-types/1/edit') }}" class="btn btn-sm btn-warning">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete(1)">Delete</button>
+                        <a href="{{ route('lead-types.edit', $leadType->id) }}" class="btn btn-sm btn-warning">Edit</a>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ $leadType->id }})">
+                            Delete
+                        </button>
                     </td>
                 </tr>
+                @empty
                 <tr>
-                    <td>2</td>
-                    <td>Tele-In</td>
-                    <td>
-                        <a href="{{ url('/lead-types/2') }}" class="btn btn-sm btn-info">View</a>
-                        <a href="{{ url('/lead-types/2/edit') }}" class="btn btn-sm btn-warning">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete(2)">Delete</button>
-                    </td>
+                    <td colspan="3" class="text-center">No Lead Types found.</td>
                 </tr>
-                <tr>
-                    <td>3</td>
-                    <td>Digital</td>
-                    <td>
-                        <a href="{{ url('/lead-types/3') }}" class="btn btn-sm btn-info">View</a>
-                        <a href="{{ url('/lead-types/3/edit') }}" class="btn btn-sm btn-warning">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete(3)">Delete</button>
-                    </td>
-                </tr>
-                <tr>
-                    <td>4</td>
-                    <td>Field</td>
-                    <td>
-                        <a href="{{ url('/lead-types/4') }}" class="btn btn-sm btn-info">View</a>
-                        <a href="{{ url('/lead-types/4/edit') }}" class="btn btn-sm btn-warning">Edit</a>
-                        <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete(4)">Delete</button>
-                    </td>
-                </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -69,9 +50,19 @@
 @section('page-script')
 <script>
 function confirmDelete(id) {
-    if (confirm('Are you sure you want to delete this enquiry type?')) {
-        alert('Enquiry type deleted successfully! (Static demo)');
-    }
+    Swal.fire({
+        title: 'Are you sure?',
+        text: "You won't be able to revert this!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            document.getElementById('delete-form-' + id).submit();
+        }
+    });
 }
 </script>
 @endsection
