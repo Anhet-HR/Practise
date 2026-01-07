@@ -9,7 +9,18 @@
     {
       "name": "Master Data",
       "icon": "menu-icon icon-base bx bx-grid-alt",
-      "slug": ["companies", "dealer-locations", "segments", "transmissions", "fuel-types", "vehicle-models"],
+      "slug": [
+        "companies",
+        "dealer-locations",
+        "employee",
+        "segments",
+        "transmissions",
+        "fuel-types",
+        "vehicle-models",
+        "department",
+        "designation",
+        "subsegment"
+      ],
       "submenu": [
         {
           "url": "/companies",
@@ -30,6 +41,12 @@
           "icon": "menu-icon icon-base bx bx-category-alt"
         },
         {
+          "url": "/subsegment",
+          "name": "Subsegment",
+          "slug": "subsegment",
+          "icon": "menu-icon icon-base bx bx-category-alt"
+        },
+        {
           "url": "/transmissions",
           "name": "Transmissions",
           "slug": "transmissions",
@@ -46,13 +63,37 @@
           "name": "Vehicle Models",
           "slug": "vehicle-models",
           "icon": "menu-icon icon-base bx bx-car"
+        },
+        {
+          "url": "/employee",
+          "name": "Employee",
+          "slug": "employee",
+          "icon": "menu-icon icon-base bx bx-user-check"
+        },
+        {
+          "url": "/designation",
+          "name": "Designation",
+          "slug": "designation",
+          "icon": "menu-icon icon-base bx bx-id-card"
+        },
+        {
+          "url": "/department",
+          "name": "Department",
+          "slug": "department",
+          "icon": "menu-icon icon-base bx bx-group"
         }
       ]
     },
     {
       "name": "Lead",
       "icon": "menu-icon icon-base bx bx-user-check",
-      "slug": ["enquiry-types", "lead-sources", "lead-types", "lead-status", "status-source"],
+      "slug": [
+        "enquiry-types",
+        "lead-sources",
+        "lead-types",
+        "lead-status",
+        "status-source"
+      ],
       "submenu": [
         {
           "url": "/enquiry-types",
@@ -96,11 +137,6 @@
         "branches"
       ],
       "submenu": [
-        {
-          "url": "users",
-          "name": "Users",
-          "slug": "users"
-        },
         {
           "url": "roles",
           "name": "Roles",

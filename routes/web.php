@@ -3,18 +3,13 @@
 use App\Http\Controllers\authentications\ForgotPasswordBasic;
 use App\Http\Controllers\authentications\LoginBasic;
 use App\Http\Controllers\authentications\RegisterBasic;
-use App\Http\Controllers\cards\CardBasic;
 use App\Http\Controllers\Company\CompanyController;
 use App\Http\Controllers\dashboard\Analytics;
 use App\Http\Controllers\DealerLocation\DealerLocationController;
-use App\Http\Controllers\extended_ui\PerfectScrollbar;
-use App\Http\Controllers\extended_ui\TextDivider;
-use App\Http\Controllers\form_elements\BasicInput;
-use App\Http\Controllers\form_elements\InputGroups;
-use App\Http\Controllers\form_layouts\HorizontalForm;
-use App\Http\Controllers\form_layouts\VerticalForm;
+use App\Http\Controllers\Department\DepartmentController;
+use App\Http\Controllers\Designation\DesignationController;
+use App\Http\Controllers\Employee\EmployeeController;
 use App\Http\Controllers\FuelType\FuelTypeController;
-use App\Http\Controllers\icons\Boxicons;
 use App\Http\Controllers\layouts\Blank;
 use App\Http\Controllers\layouts\Container;
 use App\Http\Controllers\layouts\Fluid;
@@ -33,34 +28,12 @@ use App\Http\Controllers\pages\MiscUnderMaintenance;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\Segment\SegmentController;
-use App\Http\Controllers\tables\Basic as TablesBasic;
+use App\Http\Controllers\Segment\SubSegmentController;
 use App\Http\Controllers\Transmission\TransmissionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserRoleController;
-use App\Http\Controllers\user_interface\Accordion;
-use App\Http\Controllers\user_interface\Alerts;
-use App\Http\Controllers\user_interface\Badges;
-use App\Http\Controllers\user_interface\Buttons;
-use App\Http\Controllers\user_interface\Carousel;
-use App\Http\Controllers\user_interface\Collapse;
-use App\Http\Controllers\user_interface\Dropdowns;
-use App\Http\Controllers\user_interface\Footer;
-use App\Http\Controllers\user_interface\ListGroups;
-use App\Http\Controllers\user_interface\Modals;
-use App\Http\Controllers\user_interface\Navbar;
-use App\Http\Controllers\user_interface\Offcanvas;
-use App\Http\Controllers\user_interface\PaginationBreadcrumbs;
-use App\Http\Controllers\user_interface\Progress;
-use App\Http\Controllers\user_interface\Spinners;
-use App\Http\Controllers\user_interface\TabsPills;
-use App\Http\Controllers\user_interface\Toasts;
-use App\Http\Controllers\user_interface\TooltipsPopovers;
-use App\Http\Controllers\user_interface\Typography;
 use App\Http\Controllers\VehicleModel\VehicleModelController;
 use Illuminate\Support\Facades\Route;
-
-// Main Page Route
-// Route::get('/', [Analytics::class, 'index'])->name('dashboard-analytics');
 
 // layout
 Route::get('/layouts/without-menu', [WithoutMenu::class, 'index'])->name('layouts-without-menu');
@@ -414,46 +387,134 @@ Route::middleware(['auth'])->group(function () {
             ->name('destroy')
             ->middleware('permission:status-sources:delete');
     });
+
+    // ========== DESIGNATION ==========
+    Route::prefix('designation')->name('designation.')->group(function () {
+
+        Route::get('/', [DesignationController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:designation:view');
+
+        Route::get('/create', [DesignationController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:designation:create');
+
+        Route::get('/{designation}/edit', [DesignationController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:designation:edit');
+
+        Route::post('/', [DesignationController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:designation:create');
+
+        Route::delete('/{designation}', [DesignationController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:designation:delete');
+
+        Route::put('/{designation}', [DesignationController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:designation:edit');
+
+        Route::put('/', [DesignationController::class, 'updateStatus'])
+            ->name('status')
+            ->middleware('permission:designation:status');
+
+    });
+
+    // ========== DEPARTMENT ==========
+    Route::prefix('department')->name('department.')->group(function () {
+
+        Route::get('/', [DepartmentController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:department:view');
+
+        Route::get('/create', [DepartmentController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:department:create');
+
+        Route::post('/', [DepartmentController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:department:create');
+
+        Route::get('/{department}/edit', [DepartmentController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:department:edit');
+
+        Route::put('/{department}', [DepartmentController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:department:edit');
+
+        Route::delete('/{department}', [DepartmentController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:department:delete');
+
+        Route::put('/', [DepartmentController::class, 'updateStatus'])
+            ->name('status')
+            ->middleware('permission:department:status');;
+    });
+
+    Route::prefix('subsegment')->name('subsegment.')->group(function () {
+
+        Route::get('/', [SubSegmentController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:subsegments:view');
+
+        Route::get('/create', [SubSegmentController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:subsegments:create');
+
+        Route::post('/', [SubSegmentController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:subsegments:create');
+
+        Route::get('/{subsegment}', [SubSegmentController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:subsegments:view');
+
+        Route::get('/{subsegment}/edit', [SubSegmentController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:subsegments:edit');
+
+        Route::put('/{subsegment}', [SubSegmentController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:subsegments:edit');
+
+        Route::delete('/{subsegment}', [SubSegmentController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:subsegments:delete');
+
+        Route::put('/', [SubSegmentController::class, 'updateStatus'])
+            ->name('status')
+            ->middleware('permission:subsegments:status');;
+
+    });
+
+    Route::prefix('employee')->name('employee.')->group(function () {
+
+        Route::get('/', [EmployeeController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:employee:view');
+
+        Route::get('/create', [EmployeeController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:employee:create');
+
+        Route::post('/', [EmployeeController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:employee:create');
+
+        Route::get('/{employee}/edit', [EmployeeController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:employee:edit');
+
+        Route::get('/{employee}/update', [EmployeeController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:employee:edit');
+
+        Route::get('/{subsegment}/bySegment', [EmployeeController::class, 'getBySegment'])
+            ->name('bySegment')
+            ->middleware('permission:subsegments:view');
+
+    });
+
 });
-
-// cards
-Route::get('/cards/basic', [CardBasic::class, 'index'])->name('cards-basic');
-
-// User Interface
-Route::get('/ui/accordion', [Accordion::class, 'index'])->name('ui-accordion');
-Route::get('/ui/alerts', [Alerts::class, 'index'])->name('ui-alerts');
-Route::get('/ui/badges', [Badges::class, 'index'])->name('ui-badges');
-Route::get('/ui/buttons', [Buttons::class, 'index'])->name('ui-buttons');
-Route::get('/ui/carousel', [Carousel::class, 'index'])->name('ui-carousel');
-Route::get('/ui/collapse', [Collapse::class, 'index'])->name('ui-collapse');
-Route::get('/ui/dropdowns', [Dropdowns::class, 'index'])->name('ui-dropdowns');
-Route::get('/ui/footer', [Footer::class, 'index'])->name('ui-footer');
-Route::get('/ui/list-groups', [ListGroups::class, 'index'])->name('ui-list-groups');
-Route::get('/ui/modals', [Modals::class, 'index'])->name('ui-modals');
-Route::get('/ui/navbar', [Navbar::class, 'index'])->name('ui-navbar');
-Route::get('/ui/offcanvas', [Offcanvas::class, 'index'])->name('ui-offcanvas');
-Route::get('/ui/pagination-breadcrumbs', [PaginationBreadcrumbs::class, 'index'])->name('ui-pagination-breadcrumbs');
-Route::get('/ui/progress', [Progress::class, 'index'])->name('ui-progress');
-Route::get('/ui/spinners', [Spinners::class, 'index'])->name('ui-spinners');
-Route::get('/ui/tabs-pills', [TabsPills::class, 'index'])->name('ui-tabs-pills');
-Route::get('/ui/toasts', [Toasts::class, 'index'])->name('ui-toasts');
-Route::get('/ui/tooltips-popovers', [TooltipsPopovers::class, 'index'])->name('ui-tooltips-popovers');
-Route::get('/ui/typography', [Typography::class, 'index'])->name('ui-typography');
-
-// extended ui
-Route::get('/extended/ui-perfect-scrollbar', [PerfectScrollbar::class, 'index'])->name('extended-ui-perfect-scrollbar');
-Route::get('/extended/ui-text-divider', [TextDivider::class, 'index'])->name('extended-ui-text-divider');
-
-// icons
-Route::get('/icons/boxicons', [Boxicons::class, 'index'])->name('icons-boxicons');
-
-// form elements
-Route::get('/forms/basic-inputs', [BasicInput::class, 'index'])->name('forms-basic-inputs');
-Route::get('/forms/input-groups', [InputGroups::class, 'index'])->name('forms-input-groups');
-
-// form layouts
-Route::get('/form/layouts-vertical', [VerticalForm::class, 'index'])->name('form-layouts-vertical');
-Route::get('/form/layouts-horizontal', [HorizontalForm::class, 'index'])->name('form-layouts-horizontal');
-
-// tables
-Route::get('/tables/basic', [TablesBasic::class, 'index'])->name('tables-basic');

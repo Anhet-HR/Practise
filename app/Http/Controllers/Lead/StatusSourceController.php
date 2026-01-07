@@ -40,6 +40,7 @@ class StatusSourceController extends Controller
 
     public function edit(StatusSource $statusSource)
     {
+        
         $leadSources  = LeadSource::all();
         $leadStatuses = LeadStatus::all();
 
@@ -48,6 +49,7 @@ class StatusSourceController extends Controller
             'leadSources',
             'leadStatuses'
         ));
+
     }
 
     public function update(Request $request, StatusSource $statusSource)
