@@ -33,7 +33,7 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between">
         <h5 class="mb-0">New Employee</h5>
-        <a href="#" class="btn btn-secondary">Back to list</a>
+        <a href="{{route('employee.index')}}" class="btn btn-secondary">Back to list</a>
     </div>
 
     <div class="card-body">
@@ -228,7 +228,7 @@
                             <option value="">Select Segment</option>
                             @foreach($segments as $segment)
                                 <option value="{{ $segment->id }}"
-                                    {{ old('segment_id', $employee->segment_id ?? '') == $segment->id ? 'selected' : '' }}>
+                                    {{ old('segment_id', )}}>
                                     {{ $segment->name }}
                                 </option>
                             @endforeach
@@ -263,14 +263,12 @@
                         </label>
 
                         <select
-                            name="reporting_to"
-                            class="form-select @error('reporting_to') is-invalid @enderror"
+                            name="reporting_to[]"
+                            class="form-select @error('reporting_to') is-invalid @enderror" multiple
                         >
-                            <option value="">Select Reporting Officer</option>
-
                             @foreach($users as $user)
                                 <option value="{{ $user->id }}"
-                                    {{ old('reporting_to')  }}>
+                                    {{ in_array($user->id, old('reporting_to', [])) ? 'selected' : '' }}>
                                     {{ $user->name }} 
                                 </option>
                             @endforeach
@@ -382,7 +380,7 @@
                 {{-- ACTIONS --}}
                 <div class="mt-4 text-end">
                     <button class="btn btn-primary">Save Employee</button>
-                    <button class="btn btn-outline-secondary">Cancel</button>
+                    <a href="{{route('employee.index')}}" class="btn btn-outline-secondary">Cancel</a>
                 </div>
 
             </form>
@@ -432,12 +430,6 @@
                     $('#subsegment_id').html(options);
                 }
             });
-        }
-
-        // Edit page / validation reload
-        let initialSegment = $('#segment_id').val();
-        if (initialSegment) {
-            loadSubsegments(initialSegment, selectedSubsegments);
         }
 
         // On segment change

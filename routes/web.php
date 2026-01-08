@@ -507,7 +507,7 @@ Route::middleware(['auth'])->group(function () {
             ->name('edit')
             ->middleware('permission:employee:edit');
 
-        Route::get('/{employee}/update', [EmployeeController::class, 'update'])
+        Route::post('/{employee}/update', [EmployeeController::class, 'update'])
             ->name('update')
             ->middleware('permission:employee:edit');
 

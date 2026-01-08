@@ -30,7 +30,7 @@ class EmployeeController extends Controller
         $designations     = Designation::where('status', 'active')->get();
         $segments         = Segment::where('status', 'active')->get();
         $users            = User::where('id', '!=', 1)->get();
-        $roles            = Role::All();
+        $roles            = Role::where('id', '!=', 1)->get();
 
         return view('employee.create', compact('users', 'dealer_locations', 'departments', 'designations', 'segments', 'roles'));
 
@@ -47,7 +47,8 @@ class EmployeeController extends Controller
             'date_of_joining'      => 'required|date',
             'mobile_number'        => 'required|digits:10',
             'email'                => 'required|email|unique:employees,email',
-            'reporting_to'         => 'required|exists:users,id',
+            'reporting_to'         => 'required|array',
+            'reporting_to.*'       => 'exists:users,id',
 
             'dealer_location_id'   => 'required|array',
             'dealer_location_id.*' => 'exists:dealer_locations,id',
@@ -80,6 +81,7 @@ class EmployeeController extends Controller
             'subsegment_id'      => $request->subsegment_id,
 
             'employee_status'    => $request->employee_status,
+            'role_id'            => $request->role_id,
         ]);
 
         if ($request->is_user === 'yes') {
@@ -115,7 +117,7 @@ class EmployeeController extends Controller
         $designations     = Designation::where('status', 'active')->get();
         $segments         = Segment::where('status', 'active')->get();
         $users            = User::where('id', '!=', 1)->get();
-        $roles            = Role::All();
+        $roles            = Role::where('id', '!=', 1)->get();
 
         return view('employee.edit', compact('employee', 'users', 'dealer_locations', 'departments', 'designations', 'segments', 'roles'));
     }
@@ -131,7 +133,92 @@ class EmployeeController extends Controller
 
     public function update(Request $request, $id)
     {
-            dd($request->all());
+        $employee = Employee::findOrFail($id);
+
+        $validated = $request->validate([
+            'emp_code'             => 'required|string|max:50|unique:employees,emp_code,' . $employee->id,
+            'mile_id'              => 'required|string|max:50',
+            'employee_name'        => 'required|string|max:255',
+            'designation_id'       => 'required|exists:designations,id',
+            'date_of_joining'      => 'required|date',
+            'mobile_number'        => 'required|digits:10',
+            'email'                => 'required|email|unique:employees,email,' . $employee->id,
+
+            'reporting_to'         => 'required|array',
+            'reporting_to.*'       => 'exists:users,id',
+
+            'dealer_location_id'   => 'required|array',
+            'dealer_location_id.*' => 'exists:dealer_locations,id',
+
+            'department_id'        => 'required|exists:departments,id',
+            'segment_id'           => 'required|exists:segments,id',
+
+            'subsegment_id'        => 'required|array',
+            'subsegment_id.*'      => 'exists:sub_segments,id',
+
+            'employee_status'      => 'required|in:active,inactive',
+            'role_id'              => 'nullable|exists:roles,id',
+        ]);
+
+        $employee->update([
+            'emp_code'           => $request->emp_code,
+            'mile_id'            => $request->mile_id,
+            'employee_name'      => $request->employee_name,
+            'designation_id'     => $request->designation_id,
+            'date_of_joining'    => $request->date_of_joining,
+            'mobile_number'      => $request->mobile_number,
+            'email'              => $request->email,
+            'reporting_to'       => $request->reporting_to,
+            'dealer_location_id' => $request->dealer_location_id,
+            'department_id'      => $request->department_id,
+            'segment_id'         => $request->segment_id,
+            'subsegment_id'      => $request->subsegment_id,
+            'employee_status'    => $request->employee_status,
+        ]);
+
+        if ($request->is_left === 'yes') {
+            $employee->update([
+                'is_left'   => $request->is_left,
+                'left_date' => $request->left_date,
+            ]);
+        }
+
+        if ($employee->user_id) {
+            $user = User::find($employee->user_id);
+        }
+
+        if ($request->is_user === 'yes' && $employee->user_id) {
+            if ($request->filled('role_id')) {
+                $currentRole = $user->roles->first()?->id;
+
+                if ((int) $currentRole !== (int) $request->role_id) {
+                    $user->syncRoles([$request->role_id]);
+                    $employee->update([
+                        'role_id' => $request->role_id,
+                    ]);
+                }
+            }
+
+            if ($request->filled('password')) {
+                if (! Hash::check($request->password, $user->password)) {
+
+                    $user->update([
+                        'password' => Hash::make($request->password),
+                    ]);
+                }
+            }
+        }
+
+        if ($user) { 
+            $user->update([
+                'name'  => $request->employee_name,
+                'email' => $request->email,
+            ]);
+        }
+
+        return redirect()
+            ->route('employee.index')
+            ->with('success', 'Employee updated successfully');
     }
 
 }

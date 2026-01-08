@@ -17,7 +17,6 @@ return new class extends Migration
             $table->string('emp_code')->unique();
             $table->string('mile_id');
             $table->string('employee_name');
-            $table->string('reporting_to');
             $table->enum('is_left', ['yes', 'no'])->default('no');
             $table->enum('is_user', ['yes', 'no'])->default('no');
 
@@ -29,6 +28,7 @@ return new class extends Migration
             // MULTI SELECT (JSON)
             $table->json('dealer_location_id');
             $table->json('subsegment_id');
+            $table->json('reporting_to');
 
             // CONTACT
             $table->string('mobile_number', 10);
@@ -38,6 +38,7 @@ return new class extends Migration
             $table->date('date_of_joining');
             $table->enum('employee_status', ['active', 'inactive']);
             $table->date('left_date')->nullable();
+            $table->integer('role_id');
 
             // USER LINK (optional)
             $table->foreignId('user_id')->nullable()

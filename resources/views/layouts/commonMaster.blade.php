@@ -31,8 +31,42 @@
     <!-- jQuery CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 
+    <!-- Toastr CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+
+    
+
     <!-- Include Styles -->
     @include('layouts/sections/styles')
+
+    <style>
+        /* Force toastr colors */
+        #toast-container > .toast-success {
+            background-color: #28a745 !important;
+            color: #ffffff !important;
+        }
+
+        #toast-container > .toast-info {
+            background-color: #0dcaf0 !important;
+            color: #000000 !important;
+        }
+
+        #toast-container > .toast-warning {
+            background-color: #ffc107 !important;
+            color: #000000 !important;
+        }
+
+        #toast-container > .toast-error {
+            background-color: #dc3545 !important;
+            color: #ffffff !important;
+        }
+
+        /* Title + message */
+        #toast-container > div .toast-title,
+        #toast-container > div .toast-message {
+            color: inherit !important;
+        }
+    </style>
 
     <!-- Include Scripts for customizer, helper, analytics, config -->
     @include('layouts/sections/scriptsIncludes')
@@ -43,12 +77,40 @@
     @yield('layoutContent')
     <!--/ Layout Content -->
 
-    
+
 
     <!-- Include Scripts -->
     @include('layouts/sections/scripts')
 
-    @stack('scripts')z
+    @stack('scripts')
+    <!-- Toastr JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script>
+        toastr.options = {
+            closeButton: true,
+            progressBar: true,
+            positionClass: "toast-top-right",
+            timeOut: 5000,
+            extendedTimeOut: 2000,
+        };
+
+        @if(session('success'))
+            toastr.success(@json(session('success')));
+        @endif
+
+        @if(session('info'))
+            toastr.info(@json(session('info')));
+        @endif
+
+        @if(session('error'))
+            toastr.error(@json(session('error')));
+        @endif
+
+        @if(session('warning'))
+            toastr.warning(@json(session('warning')));
+        @endif
+</script>
+
 </body>
 
 </html>

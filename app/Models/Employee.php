@@ -25,13 +25,15 @@ namespace App\Models;
             'reporting_to',
             'user_id',
             'is_user',
-            'is_left'
+            'is_left',
+            'role_id'
         ];
 
         
         protected $casts = [
             'dealer_location_id' => 'array',
             'subsegment_id'      => 'array',
+            'reporting_to'      => 'array',
             'date_of_joining'    => 'date',
             'left_date'          => 'date',
         ];
