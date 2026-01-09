@@ -511,9 +511,13 @@ Route::middleware(['auth'])->group(function () {
             ->name('update')
             ->middleware('permission:employee:edit');
 
-        Route::get('/{subsegment}/bySegment', [EmployeeController::class, 'getBySegment'])
+        Route::get('/{employee}/bySegment', [EmployeeController::class, 'getBySegment'])
             ->name('bySegment')
-            ->middleware('permission:subsegments:view');
+            ->middleware('permission:employee:view');
+
+        Route::get('/{employee}/byLocations', [EmployeeController::class, 'byLocations'])
+            ->name('byLocations')
+            ->middleware('permission:employee:view');
 
     });
 

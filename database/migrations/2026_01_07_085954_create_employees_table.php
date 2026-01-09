@@ -17,15 +17,16 @@ return new class extends Migration
             $table->string('emp_code')->unique();
             $table->string('mile_id');
             $table->string('employee_name');
+            $table->integer('company_id');
             $table->enum('is_left', ['yes', 'no'])->default('no');
             $table->enum('is_user', ['yes', 'no'])->default('no');
 
             // FOREIGN KEYS
             $table->foreignId('designation_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('department_id')->constrained()->cascadeOnDelete();
             $table->foreignId('segment_id')->constrained()->cascadeOnDelete();
 
             // MULTI SELECT (JSON)
+            $table->json('department_id')->nullable();
             $table->json('dealer_location_id');
             $table->json('subsegment_id');
             $table->json('reporting_to');

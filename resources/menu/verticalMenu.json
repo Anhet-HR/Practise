@@ -7,7 +7,7 @@
       "slug": "dashboard"
     },
     {
-      "name": "Master Data",
+      "name": "Master",
       "icon": "menu-icon icon-base bx bx-grid-alt",
       "slug": [
         "companies",

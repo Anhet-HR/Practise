@@ -20,8 +20,8 @@
             <thead>
                 <tr>
                     <th>#</th>
-                    <th>Emp Code</th>
-                    <th>MILE ID</th>
+                    <!-- <th>Emp Code</th> -->
+                    <th>Email</th>
                     <th>Name</th>
                     <th width="150">Actions</th>
                 </tr>
@@ -30,9 +30,9 @@
                 @forelse($employees as $employee)
                     <tr id="row-{{ $employee->id }}">
                         <td>{{ $loop->iteration }}</td>
-                        <td>{{ $employee->emp_code }}</td>
-                        <td>{{ $employee->mile_id }}</td>
-                        <td>{{ $employee->employee_name }}</td>
+                        <!-- <td>{{ $employee->emp_code }}</td> -->
+                        <td>{{ $employee->email }}</td>
+                        <td>{{ $employee->name }}</td>
                         <td>
                             <a href="{{ route('employee.edit', $employee->id) }}"
                                class="btn btn-sm btn-warning">

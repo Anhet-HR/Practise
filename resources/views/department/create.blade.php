@@ -50,7 +50,6 @@
                                 class="form-select @error('status') is-invalid @enderror"
                                 
                             >
-                                <option value="">Select Status</option>
                                 <option value="active" {{ old('status') == 'active' ? 'selected' : '' }}>
                                     Active
                                 </option>

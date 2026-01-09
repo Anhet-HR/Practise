@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -10,24 +9,52 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, HasRoles;
 
     /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
+     * Mass assignable attributes
      */
     protected $fillable = [
+        
+        // AUTH
         'name',
         'email',
         'password',
+
+        // EMPLOYEE INFO
+        'emp_code',
+        'mile_id',
+        'company_id',
+
+        // FLAGS
+        'is_user',
+        'is_left',
+        'reporting_status',
+
+        // RELATIONS
+        'designation_id',
+        'segment_id',
+        'role_id',
+
+        // MULTI SELECT (JSON)
+        'department_id',
+        'dealer_location_id',
+        'subsegment_id',
+        'reporting_to',
+        
+
+        // CONTACT
+        'mobile_number',
+
+        // STATUS
+        'date_of_joining',
+        'employee_status',
+        'left_date',
+
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
+     * Hidden attributes
      */
     protected $hidden = [
         'password',
@@ -35,15 +62,47 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
+     * Cast attributes
      */
-    protected function casts(): array
+    protected $casts = [
+        'email_verified_at'  => 'datetime',
+        'password'           => 'hashed',
+
+        // JSON
+        'department_id'      => 'array',
+        'dealer_location_id' => 'array',
+        'subsegment_id'      => 'array',
+        'reporting_to'       => 'array',
+
+        // DATES
+        'date_of_joining'    => 'date',
+        'left_date'          => 'date',
+    ];
+
+    /* ===========================
+       RELATIONSHIPS
+       =========================== */
+
+    public function designation()
     {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
+        return $this->belongsTo(Designation::class);
+    }
+
+    public function segment()
+    {
+        return $this->belongsTo(Segment::class);
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Reporting managers (self relationship using JSON)
+     */
+    public function reportingUsers()
+    {
+        return self::whereIn('id', $this->reporting_to ?? [])->get();
     }
 }
