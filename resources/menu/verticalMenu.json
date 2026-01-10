@@ -12,7 +12,6 @@
       "slug": [
         "companies",
         "dealer-locations",
-        "employee",
         "segments",
         "transmissions",
         "fuel-types",
@@ -63,12 +62,6 @@
           "name": "Vehicle Models",
           "slug": "vehicle-models",
           "icon": "menu-icon icon-base bx bx-car"
-        },
-        {
-          "url": "/employee",
-          "name": "Employee",
-          "slug": "employee",
-          "icon": "menu-icon icon-base bx bx-user-check"
         },
         {
           "url": "/designation",
@@ -131,12 +124,17 @@
       "name": "Setting",
       "icon": "menu-icon icon-base bx bx-cog",
       "slug": [
-        "users",
+        "employee",
         "roles",
         "permissions",
         "branches"
       ],
       "submenu": [
+        {
+          "url": "/employee",
+          "name": "Employee",
+          "slug": "employee"
+        },
         {
           "url": "roles",
           "name": "Roles",

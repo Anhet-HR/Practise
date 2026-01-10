@@ -17,7 +17,7 @@ class EmployeeController extends Controller
 {
     public function index()
     {
-        $employees = User::where('is_user', 'yes')->get();
+        $employees = User::where('id', '!=','1')->get();
         return view('employee.index', compact('employees'));
     }
 
@@ -38,6 +38,7 @@ class EmployeeController extends Controller
 
     public function store(Request $request)
     {
+       
         $validated = $request->validate([
             'emp_code'             => 'required|string|max:50|unique:users,emp_code',
             'mile_id'              => 'required|string|max:50',
@@ -64,13 +65,14 @@ class EmployeeController extends Controller
             'reporting_to.*'       => 'exists:users,id',
 
             'employee_status'      => 'required|in:active,inactive',
-            'reporting_status'     => 'nullable|boolean',
+            // 'reporting_status'     => 'nullable|boolean',
 
             'is_user'              => 'nullable|in:yes,no',
             'role_id'              => 'nullable|exists:roles,id',
             'password'             => 'nullable|min:8',
         ]);
 
+      
         $user = User::create([
             'emp_code'           => $validated['emp_code'],
             'mile_id'            => $validated['mile_id'],
@@ -90,7 +92,7 @@ class EmployeeController extends Controller
             'date_of_joining'    => $validated['date_of_joining'],
             'mobile_number'      => $validated['mobile_number'],
             'employee_status'    => $validated['employee_status'],
-            'reporting_status'   => $request->reporting_status,
+            // 'reporting_status'   => $request->reporting_status,
 
             'is_user'            => $request->is_user === 'yes' ? 'yes' : 'no',
             'password'           => $request->is_user === 'yes' && $request->password
@@ -181,7 +183,7 @@ class EmployeeController extends Controller
             'date_of_joining'    => $validated['date_of_joining'],
             'mobile_number'      => $validated['mobile_number'],
             'employee_status'    => $validated['employee_status'],
-            'reporting_status'   => $request->reporting_status,
+            // 'reporting_status'   => $request->reporting_status,
 
             'is_user'            => $request->is_user === 'yes' ? 'yes' : 'no',
             'password'           => $request->is_user === 'yes' && $request->password
@@ -219,4 +221,16 @@ class EmployeeController extends Controller
             ->where('status', 'active')
             ->get();
     }
+
+    // public function byMultipleCompanies(Request $request)
+    // {
+    //     $companyIds = $request->company_ids;
+
+    //     $companies = Company::with('dealerLocations')
+    //         ->whereIn('id', $companyIds)
+    //         ->get();
+
+    //     return response()->json($companies);
+    // }
+
 }

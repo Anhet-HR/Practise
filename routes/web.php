@@ -519,6 +519,9 @@ Route::middleware(['auth'])->group(function () {
             ->name('byLocations')
             ->middleware('permission:employee:view');
 
+        Route::get('by-multiple-companies', [EmployeeController::class, 'byMultipleCompanies'])
+            ->name('byMultipleCompanies')->middleware('permission:employee:view');
+
     });
 
 });

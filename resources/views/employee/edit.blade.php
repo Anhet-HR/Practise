@@ -163,201 +163,6 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Company <span class="text-danger">*</span>
-                        </label>
-                        <select
-                            name="company_id" id="company_id"
-                            class="form-select @error('company_id') is-invalid @enderror">
-                            <option value="">Select Company</option>
-                            @foreach($companies as $company)
-                                <option value="{{ $company->id }}"
-                                    {{ old('company_id',$employee->company_id ?? '') == $company->id ? 'selected' : '' }}>
-                                    {{ $company->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('company_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                </div>
-
-                {{-- ORGANIZATION DETAILS --}}
-                <div class="form-section-title mt-4">Organization Details </div>
-                <div class="row g-3">
-
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Dealer Location <span class="text-danger">*</span>
-                        </label>
-
-                        <select
-                            name="dealer_location_id[]" id="dealer_location_id"
-                            class="form-select @error('dealer_location_id') is-invalid @enderror"
-                            multiple>
-                        </select>
-
-                        @error('dealer_location_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-
-                    </div>
-
-
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Department <span class="text-danger">*</span>
-                        </label>
-                        <select
-                            name="department_id[]" id="department_id"
-                            class="form-select @error('department_id') is-invalid @enderror" multiple>
-                            @foreach($departments as $department)
-                                <option value="{{ $department->id }}"
-                                    {{ in_array($department->id, old('department_id', $employee->department_id ?? [])) == $department->id ? 'selected' : '' }}>
-                                    {{ $department->department_name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('department_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Segment <span class="text-danger">*</span>
-                        </label>
-                        <select
-                            name="segment_id"
-                            id="segment_id"
-                            class="form-select @error('segment_id') is-invalid @enderror"
-                            
-                        >
-                            <option value="">Select Segment</option>
-                            @foreach($segments as $segment)
-                                <option value="{{ $segment->id }}"
-                                    {{ old('segment_id', $employee->segment_id ?? '') == $segment->id ? 'selected' : '' }}>
-                                    {{ $segment->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('segment_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label form-label-required">
-                            Sub Segment <span class="text-danger">*</span>
-                        </label>
-
-                        <select
-                            name="subsegment_id[]"
-                            id="subsegment_id"
-                            class="form-select @error('subsegment_id') is-invalid @enderror"
-                            multiple
-                        >
-                            {{-- options loaded via ajax --}}
-                        </select>
-
-                        @error('subsegment_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label form-label-required">
-                            Reporting To <span class="text-danger">*</span>
-
-                            <!-- Hidden input for unchecked state -->
-                            <input type="hidden" name="reporting_status" value="0">
-
-                            <input
-                                class="form-check-input"
-                                name="reporting_status"
-                                type="checkbox"
-                                value="1"
-                                id="reporting_status"
-                                {{ old('reporting_status', $employee->reporting_status) == 1 ? 'checked' : '' }}
-                            >
-                        </label>
-
-
-                        <select
-                            name="reporting_to[]" id="reporting_to"
-                            class="form-select @error('reporting_to') is-invalid @enderror"
-                            multiple
-                        >
-                            @foreach($users as $user)
-                                <option value="{{ $user->id }}"
-                                    {{ in_array(
-                                        $user->id,
-                                        old('reporting_to', $employee->reporting_to ?? [])
-                                    ) == $user->id ? 'selected' : '' }}
-                                >
-                                    {{ $user->name }}  {{ $user->designation->designation_name ?? '' }}
-                                </option>
-                            @endforeach
-                        </select>
-
-                        @error('reporting_to')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Employee Status <span class="text-danger">*</span>
-                        </label>
-                        <select
-                            name="employee_status" id="employee_status"
-                            class="form-select @error('employee_status') is-invalid @enderror"
-                            
-                        >
-                            <option value="">Select Status</option>
-                            <option value="active" {{ old('employee_status', $employee->employee_status ?? '') == 'active' ? 'selected' : '' }}>
-                                Active
-                            </option>
-                            <option value="inactive" {{ old('employee_status', $employee->employee_status ?? '') == 'inactive' ? 'selected' : '' }}>
-                                Inactive
-                            </option>
-                        </select>
-                        @error('employee_status')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                </div>
-
-                {{-- LEFT DETAILS --}}
-                <div class="form-section-title mt-4">Employment Status <span class="text-danger">*</span></div>
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label">Is Left <span class="text-danger">*</span></label>
-                        <select class="form-select" name="is_left" id="is_left" >
-                            <option value="no" {{ old('is_left', $employee->is_left ?? '') == 'no' ? 'selected' : '' }}>No</option>
-                            <option value="yes" {{ old('is_left', $employee->is_left ?? '') == 'yes' ? 'selected' : '' }}>Yes</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-4 mb-3 {{ old('is_left', $employee->is_left ?? '') == 'yes' ? '' : 'd-none' }}" id="left_date_div">
-                        <label class="form-label form-label-required">Left Date <span class="text-danger">*</span></label>
-                        <input
-                            type="date"
-                            name="left_date"
-                            class="form-control @error('left_date') is-invalid @enderror"
-                            value="{{ old('left_date',date('Y-m-d')) }}"
-                            
-                        >
-                        @error('left_date')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
                 </div>
 
                 {{-- USER DETAILS --}}
@@ -404,6 +209,219 @@
                     </div>
                 </div>
 
+                {{-- LEFT DETAILS --}}
+                <div class="form-section-title mt-4">Employment Status <span class="text-danger">*</span></div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Is Left <span class="text-danger">*</span></label>
+                        <select class="form-select" name="is_left" id="is_left" >
+                            <option value="no" {{ old('is_left', $employee->is_left ?? '') == 'no' ? 'selected' : '' }}>No</option>
+                            <option value="yes" {{ old('is_left', $employee->is_left ?? '') == 'yes' ? 'selected' : '' }}>Yes</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 mb-3 {{ old('is_left', $employee->is_left ?? '') == 'yes' ? '' : 'd-none' }}" id="left_date_div">
+                        <label class="form-label form-label-required">Left Date <span class="text-danger">*</span></label>
+                        <input
+                            type="date"
+                            name="left_date"
+                            class="form-control @error('left_date') is-invalid @enderror"
+                            value="{{ old('left_date',date('Y-m-d')) }}"
+                            
+                        >
+                        @error('left_date')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">
+                            Employee Status <span class="text-danger">*</span>
+                        </label>
+                        <select
+                            name="employee_status" id="employee_status"
+                            class="form-select @error('employee_status') is-invalid @enderror"
+                            
+                        >
+                            <option value="">Select Status</option>
+                            <option value="active" {{ old('employee_status', $employee->employee_status ?? '') == 'active' ? 'selected' : '' }}>
+                                Active
+                            </option>
+                            <option value="inactive" {{ old('employee_status', $employee->employee_status ?? '') == 'inactive' ? 'selected' : '' }}>
+                                Inactive
+                            </option>
+                        </select>
+                        @error('employee_status')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                </div>
+
+                {{-- ORGANIZATION DETAILS --}}
+                <div class="form-section-title mt-4">Organization Details </div>
+                <div class="row g-3">
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">
+                            Company <span class="text-danger">*</span>
+                        </label>
+                        <select
+                            name="company_id" id="company_id"
+                            class="form-select @error('company_id') is-invalid @enderror">
+                            <option value="">Select Company</option>
+                            @foreach($companies as $company)
+                                <option value="{{ $company->id }}"
+                                    {{ old('company_id',$employee->company_id ?? '') == $company->id ? 'selected' : '' }}>
+                                    {{ $company->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('company_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="border rounded-3 mb-3" id="location-box" style="display:none;">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-capitalize" id="company-title">
+                              
+                            </span>
+
+                            <!-- <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary select-group"
+                                data-target="location-group"
+                            >
+                                Select All
+                            </button> -->
+                        </div>
+
+                        <div class="row px-3 py-3" id="location-group">
+                            {{-- AJAX locations will come here --}}
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">
+                            Segment <span class="text-danger">*</span>
+                        </label>
+                        <select
+                            name="segment_id"
+                            id="segment_id"
+                            class="form-select @error('segment_id') is-invalid @enderror"
+                            
+                        >
+                            <option value="">Select Segment</option>
+                            @foreach($segments as $segment)
+                                <option value="{{ $segment->id }}"
+                                    {{ old('segment_id', $employee->segment_id ?? '') == $segment->id ? 'selected' : '' }}>
+                                    {{ $segment->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('segment_id')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="border rounded-3 mb-3" id="subsegment-box" style="display:none;">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-capitalize" id="segment-title">
+                                Sub Segment
+                            </span>
+
+                            <!-- <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary select-group"
+                                data-target="subsegment-group"
+                            >
+                                Select All
+                            </button> -->
+                        </div>
+
+                        <div class="row px-3 py-3" id="subsegment-group"></div>
+                    </div>
+
+                    <div class="border rounded-3 mb-3">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-capitalize">Department</span>
+
+                            <!-- <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary select-group"
+                                data-target="department-group"
+                            >
+                                Select All
+                            </button> -->
+                        </div>
+
+                        <div class="row px-3 py-3" id="department-group">
+                            @foreach ($departments as $department)
+                                <div class="col-md-3 col-sm-6 mb-2">
+                                    <div class="form-check">
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input department-checkbox"
+                                            id="department_{{ $department->id }}"
+                                            name="department_id[]"
+                                            value="{{ $department->id }}"
+                                            {{ in_array($department->id, old('department_id',$employee->department_id ?? [])) ? 'checked' : '' }}
+                                        >
+                                        <label
+                                            class="form-check-label text-muted"
+                                            for="department_{{ $department->id }}"
+                                        >
+                                            {{ $department->department_name }}
+                                        </label>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="border rounded-3 mb-3">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-capitalize">Reporting To</span>
+
+                            <!-- <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary select-group"
+                                data-target="user-group"
+                            >
+                                Select All
+                            </button> -->
+                        </div>
+
+                        <div class="row px-3 py-3" id="user-group">
+                            @foreach ($users as $user)
+                                <div class="col-md-3 col-sm-6 mb-2">
+                                    <div class="form-check">
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input user-checkbox"
+                                            id="user_{{ $user->id }}"
+                                            name="reporting_to[]"
+                                            value="{{ $user->id }}"
+                                            {{ in_array($user->id, old('users', $employee->reporting_to ?? [])) ? 'checked' : '' }}
+                                        >
+                                        <label
+                                            class="form-check-label text-muted"
+                                            for="user_{{ $user->id }}"
+                                        >
+                                            {{ $user->name }}
+                                            <small class="text-secondary">
+                                                ({{ $user->designation->designation_name ?? '' }})
+                                            </small>
+                                        </label>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                </div>
+
                 {{-- ACTIONS --}}
                 <div class="mt-4 text-end">
                     <button class="btn btn-primary">Save Employee</button>
@@ -419,124 +437,146 @@
 @section('page-script')
 <script>
 
-    // jQuery(document).ready(function($) {
-    //     $('#segment_id').select2();
-    //     $('#dealer_location_id').select2();
-    //     $('#department_id').select2();
-    //     $('#subsegment_id').select2();
-    //     $('#reporting_to').select2();
-    //     $('#company_id').select2();
-    //     $('#designation_id').select2();
-    //     $('#is_user').select2();
-    //     $('#employee_status').select2(); 
-    //     $('#role_id').select2();
-    //     $('#is_left').select2();
-    // });
-
     $(document).ready(function () {
 
-        let bySegmentUrl = "{{ route('employee.bySegment', ':segmentId') }}";
+    // ================================
+    // URLs
+    // ================================
+    const bySegmentUrl = "{{ route('employee.bySegment', ':segmentId') }}";
+    const byCompanyUrl = "{{ route('employee.byLocations', ':companyId') }}";
 
-        let selectedSubsegments = @json(old('subsegment_id', $employee->subsegment_id ?? []) );
+    // ================================
+    // Old / existing selected values
+    // ================================
+    const selectedSubsegments = @json(old('subsegment_id', $employee->subsegment_id ?? []));
+    const selectedLocations   = @json(old('dealer_location_id', $employee->dealer_location_id ?? []));
 
-        function loadSubsegments(segmentId, selectedSubsegments = []) {
+    // ================================
+    // Load Subsegments
+    // ================================
+    function loadSubsegments(segmentId, segmentName) {
+        if (!segmentId) {
+            $('#subsegment-group').html('');
+            $('#subsegment-box').hide();
+            return;
+        }
 
-            if (!segmentId) {
-                $('#subsegment_id').html('');
-                return;
+        // Set segment title
+        $('#segment-title').text(segmentName);
+
+        const url = bySegmentUrl.replace(':segmentId', segmentId);
+
+        $.ajax({
+            url: url,
+            type: 'GET',
+            success: function (data) {
+                let html = '';
+
+                data.forEach(subsegment => {
+                    // Ensure both are strings for proper check
+                    const checked = selectedSubsegments.map(String).includes(subsegment.id.toString()) ? 'checked' : '';
+
+                    html += `
+                        <div class="col-md-3 col-sm-6 mb-2">
+                            <div class="form-check">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input subsegment-checkbox"
+                                    name="subsegment_id[]"
+                                    value="${subsegment.id}"
+                                    id="subsegment_${subsegment.id}"
+                                    ${checked}
+                                >
+                                <label class="form-check-label text-muted" for="subsegment_${subsegment.id}">
+                                    ${subsegment.subsegment_name}
+                                </label>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                $('#subsegment-group').html(html);
+                $('#subsegment-box').show();
             }
-
-            let url = bySegmentUrl.replace(':segmentId', segmentId);
-
-            $.ajax({
-                url: url,
-                type: 'GET',
-                success: function (data) {
-
-                    let options = '';
-
-                    $.each(data, function (key, subsegment) {
-
-                        let selected = selectedSubsegments.includes(subsegment.id.toString())
-                            ? 'selected'
-                            : '';
-
-                        options += `
-                            <option value="${subsegment.id}" ${selected}>
-                                ${subsegment.subsegment_name}
-                            </option>
-                        `;
-                    });
-
-                    $('#subsegment_id').html(options);
-                }
-            });
-        }
-
-        // Edit page / validation reload
-        let initialSegment = $('#segment_id').val();
-        if (initialSegment) {
-            loadSubsegments(initialSegment, selectedSubsegments);
-        }
-
-        // On segment change
-        $('#segment_id').on('change', function () {
-            let segmentId = $(this).val();
-            loadSubsegments(segmentId, selectedSubsegments);
         });
+    }
 
-         let byCompanyUrl = "{{ route('employee.byLocations', ':companyId') }}";
-
-        let selectedLocations = @json(old('dealer_location_id', $employee->dealer_location_id ?? []));
-
-        function loadLocations(companyId, selectedLocations = []) {
-
-            if (!companyId) {
-                $('#dealer_location_id').html('');
-                return;
-            }
-
-            let url = byCompanyUrl.replace(':companyId', companyId);
-
-            $.ajax({
-                url: url,
-                type: 'GET',
-                success: function (data) {
-
-                    let options = '';
-
-                    $.each(data, function (key, location) {
-
-                        let selected = selectedLocations.includes(location.id.toString())
-                            ? 'selected'
-                            : '';
-
-                        options += `
-                            <option value="${location.id}" ${selected}>
-                                ${location.name}
-                            </option>
-                        `;
-                    });
-
-                    $('#dealer_location_id').html(options);
-                }
-            });
-        }
-
-        let initialcompany_id = $('#company_id').val();
-        if (initialcompany_id) {
-            loadLocations(initialcompany_id, selectedLocations);
-        }
-
-        // On company change
-        $('#company_id').on('change', function () {
-            let companyId = $(this).val();
-            loadLocations(companyId, selectedLocations);
-        });
-
-        
-
+    // Segment change
+    $('#segment_id').on('change', function () {
+        const segmentId   = $(this).val();
+        const segmentName = $('#segment_id option:selected').text();
+        loadSubsegments(segmentId, segmentName);
     });
+
+    // Load subsegments on edit page
+    const segmentIdOnLoad = "{{ old('segment_id', $employee->segment_id) }}";
+    if (segmentIdOnLoad) {
+        const segmentText = "{{ optional($employee->segment)->name ?? '' }}";
+        loadSubsegments(segmentIdOnLoad, segmentText);
+    }
+
+    // ================================
+    // Load Dealer Locations
+    // ================================
+    function loadLocations(companyId, companyName) {
+        if (!companyId) {
+            $('#location-group').html('');
+            $('#location-box').hide();
+            return;
+        }
+
+        $('#company-title').text(companyName);
+        const url = byCompanyUrl.replace(':companyId', companyId);
+
+        $.ajax({
+            url: url,
+            type: 'GET',
+            success: function (data) {
+                let html = '';
+
+                data.forEach(location => {
+                    const checked = selectedLocations.map(String).includes(location.id.toString()) ? 'checked' : '';
+
+                    html += `
+                        <div class="col-md-3 col-sm-6 mb-2">
+                            <div class="form-check">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input location-checkbox"
+                                    name="dealer_location_id[]"
+                                    value="${location.id}"
+                                    id="location_${location.id}"
+                                    ${checked}
+                                >
+                                <label class="form-check-label text-muted" for="location_${location.id}">
+                                    ${location.name}
+                                </label>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                $('#location-group').html(html);
+                $('#location-box').show();
+            }
+        });
+    }
+
+    // Company change
+    $('#company_id').on('change', function () {
+        const companyId   = $(this).val();
+        const companyName = $('#company_id option:selected').text();
+        loadLocations(companyId, companyName);
+    });
+
+    // Load locations on edit page
+    const companyIdOnLoad = "{{ old('company_id', $employee->company_id) }}";
+    if (companyIdOnLoad) {
+        const companyText = "{{ optional($employee->company)->name ?? '' }}";
+        loadLocations(companyIdOnLoad, companyText);
+    }
+
+});
 
      document.getElementById('is_user').addEventListener('change', function () {
          document.getElementById('password_div').classList.toggle('d-none', this.value !== 'yes');
