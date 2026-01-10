@@ -17,7 +17,15 @@ class EmployeeController extends Controller
 {
     public function index()
     {
-        $employees = User::where('id', '!=','1')->get();
+        // $employees = User::where('id', '!=','1')->get();
+        $employees = User::with([
+            'designation',
+            'company',
+            'segment',
+        ])
+        ->where('id', '!=', 1)
+        ->get();
+
         return view('employee.index', compact('employees'));
     }
 
