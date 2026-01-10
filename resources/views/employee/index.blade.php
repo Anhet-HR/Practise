@@ -20,7 +20,7 @@
             <thead>
                 <tr>
                     <th>#</th>
-                    <!-- <th>Emp Code</th> -->
+                    <th>Emp Code</th>
                     <th>Email</th>
                     <th>Name</th>
                     <th>Designation</th>
@@ -34,7 +34,7 @@
                 @forelse($employees as $employee)
                     <tr id="row-{{ $employee->id }}">
                         <td>{{ $loop->iteration }}</td>
-                        <!-- <td>{{ $employee->emp_code }}</td> -->
+                        <td>{{ $employee->emp_code }}</td>
                         <td>{{ $employee->email }}</td>
                         <td>{{ $employee->name }}</td>
                         <td>{{ $employee->designation->designation_name }}</td>
