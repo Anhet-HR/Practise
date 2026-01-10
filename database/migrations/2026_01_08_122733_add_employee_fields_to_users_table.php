@@ -16,7 +16,7 @@ return new class extends Migration
             // BASIC EMPLOYEE INFO
             $table->string('emp_code')->unique()->nullable()->after('id');
             $table->string('mile_id')->nullable()->after('emp_code');
-            $table->boolean('reporting_status')->default(true);
+            $table->boolean('reporting_status')->default(0);
             $table->unsignedBigInteger('company_id')->nullable();
 
             // FLAGS
