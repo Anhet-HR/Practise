@@ -23,6 +23,7 @@
                     <th>Emp Code</th>
                     <th>Email</th>
                     <th>Name</th>
+                    <th>Mobile Number</th>
                     <th>Designation</th>
                     <th>Company</th>
                     <th>Segment</th>
@@ -37,9 +38,10 @@
                         <td>{{ $employee->emp_code }}</td>
                         <td>{{ $employee->email }}</td>
                         <td>{{ $employee->name }}</td>
-                        <td>{{ $employee->designation->designation_name }}</td>
-                        <td>{{ $employee->company->name }}</td>
-                        <td>{{ $employee->segment->name }}</td>
+                        <td>{{ $employee->mobile_number }}</td>
+                        <td>{{ $employee->designation->designation_name ?? '-' }}</td>
+                        <td>{{ $employee->company->name ?? '-'}}</td>
+                        <td>{{ $employee->segment->name ?? '-'}}</td>
                         <td>
                             <a href="{{ route('employee.edit', $employee->id) }}"
                                class="btn btn-sm btn-warning">

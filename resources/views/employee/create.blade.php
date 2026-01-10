@@ -170,6 +170,22 @@
                         @enderror
                     </div>
 
+                     <div class="col-md-4">
+                        <label class="form-label">
+                            Is Managed <span class="text-danger">*</span>
+                        </label>
+                        <div class="form-check form-switch">
+                            <input type="hidden" name="reporting_status" value="0">
+                            <input class="form-check-input"
+                                class="form-check-input"
+                                name="reporting_status"
+                                type="checkbox"
+                                id="reporting_status"
+                                value="1"
+                                style="width:40px;height:20px;cursor:pointer;">
+                            </div>
+                        </div>
+
                 </div>
 
                 {{-- USER DETAILS --}}
@@ -238,8 +254,8 @@
                 </div>
 
                 {{-- ORGANIZATION DETAILS --}}
-                <div class="form-section-title mt-4">Organization Details </div>
-                <div class="row g-3">
+                <div class="form-section-title mt-4 " id="organization_title">Organization Details </div>
+                <div class="row g-3" id="organization">
 
                     <div class="col-md-4 mb-3">
                         <label class="form-label">
@@ -264,7 +280,7 @@
                     <div class="border rounded-3 mb-3" id="location-box" style="display:none;">
                         <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
                             <span class="fw-semibold text-capitalize" id="company-title">
-                                D
+                                
                             </span>
 
                             <!-- <button
@@ -359,22 +375,7 @@
                                 </div>
                             @endforeach
                         </div>
-                        <!-- <div class="col-md-4">
-                        <label class="form-label">
-                            Is Managed <span class="text-danger">*</span>
-                        </label>
-                        <div class="form-check form-switch">
-                            <input type="hidden" name="reporting_status" value="0">
-                                <input class="form-check-input"
-                                    class="form-check-input"
-                                    name="reporting_status"
-                                    type="checkbox"
-                                    value="1"
-                                    id="reporting_status"
-                                    checked
-                                    style="width:40px;height:20px;cursor:pointer;">
-                            </div>
-                        </div> -->
+                       
                     </div>
 
 
@@ -597,6 +598,21 @@
             $('#segment_id option:selected').text()
         );
     @endif
+
+    $('#reporting_status').on('change', function () {
+
+        if ($(this).is(':checked')) {
+            // checked → keep hidden
+            $('#organization').addClass('d-none');
+            $('#organization_title').addClass('d-none');
+        } else {
+            // unchecked → show
+            $('#organization').removeClass('d-none');
+            $('#organization_title').removeClass('d-none');
+        }
+
+    });
+
 </script>
 
 @endsection
