@@ -29,6 +29,10 @@ class DatabaseSeeder extends Seeder
         SegmentSeeder::class,
         TransmissionSeeder::class,
         FuelTypeSeeder::class,
+        CompanySeeder::class,
+        DealerLocationSeeder::class,
+        VehicleModelSeeder::class,
+        VariantSeeder::class,
     ]);
 
   }

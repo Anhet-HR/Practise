@@ -10,7 +10,7 @@ class VehicleModel extends Model
   use HasFactory;
 
   protected $fillable = [
-    'name', 'segment_id', 'transmission_id', 'fuel_type_id', 'dealer_location_id', 'company_id', 'status'
+    'name', 'segment_id', 'status'
   ];
 
   protected $casts = [
@@ -22,24 +22,50 @@ class VehicleModel extends Model
     return $this->belongsTo(Segment::class);
   }
 
+  public function transmissions()
+  {
+      return $this->belongsToMany(Transmission::class, 'vehicle_model_transmission');
+  }
+
+  public function fuelTypes()
+  {
+    return $this->belongsToMany(FuelType::class, 'vehicle_model_fuel_type');
+  }
+
+  public function dealerLocations()
+  {
+    return $this->belongsToMany(DealerLocation::class, 'vehicle_model_dealer_location');
+  }
+
+  public function companies()
+  {
+    return $this->belongsToMany(Company::class, 'vehicle_model_company');
+  }
+
+  public function variants()
+  {
+    return $this->hasMany(Variant::class);
+  }
+
+  // Keep old methods for backward compatibility (deprecated)
   public function transmission()
   {
-      return $this->belongsTo(Transmission::class);
+      return $this->transmissions()->first();
   }
 
   public function fuelType()
   {
-    return $this->belongsTo(FuelType::class);
+    return $this->fuelTypes()->first();
   }
 
   public function dealerLocation()
   {
-    return $this->belongsTo(DealerLocation::class);
+    return $this->dealerLocations()->first();
   }
 
   public function company()
   {
-    return $this->belongsTo(Company::class);
+    return $this->companies()->first();
   }
 
   public function scopeActive($query)

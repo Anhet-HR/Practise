@@ -16,6 +16,8 @@ class FuelTypeSeeder extends Seeder
       $fuelTypes = [
         ['name' => 'Petrol'],
         ['name' => 'Diesel'],
+        ['name' => 'Electric'],
+        ['name' => 'CNG'],
       ];
 
       foreach ($fuelTypes as $fuelType) {

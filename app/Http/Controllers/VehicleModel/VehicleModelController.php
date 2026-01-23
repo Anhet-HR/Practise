@@ -14,11 +14,11 @@ use Illuminate\Http\Request;
 class VehicleModelController extends Controller
 {
     public function index(Request $request) {
-      $models = VehicleModel::with(['segment', 'transmission', 'fuelType', 'company', 'dealerLocation'])
+      $models = VehicleModel::with(['segment', 'transmissions', 'fuelTypes', 'companies', 'dealerLocations'])
           ->when($request->name, fn($q) => $q->where('name', 'like', '%'.$request->name.'%'))
           ->when($request->segment_id, fn($q) => $q->where('segment_id', $request->segment_id))
-          ->when($request->fuel_type_id, fn($q) => $q->where('fuel_type_id', $request->fuel_type_id))
-          ->when($request->company_id, fn($q) => $q->where('company_id', $request->company_id))
+          ->when($request->fuel_type_id, fn($q) => $q->whereHas('fuelTypes', fn($query) => $query->where('fuel_type_id', $request->fuel_type_id)))
+          ->when($request->company_id, fn($q) => $q->whereHas('companies', fn($query) => $query->where('company_id', $request->company_id)))
           ->orderBy('name')
           ->paginate(10);
 
@@ -39,23 +39,38 @@ class VehicleModelController extends Controller
         $fuelTypes = FuelType::active()->get();
         $dealerLocations = DealerLocation::active()->get();
         $companies = Company::active()->get();
+        $existingModels = VehicleModel::active()->get(['id', 'name']);
 
-        return view('vehicle-models.create', compact('segments', 'transmissions', 'fuelTypes', 'dealerLocations', 'companies'));
+        return view('vehicle-models.create', compact('segments', 'transmissions', 'fuelTypes', 'dealerLocations', 'companies', 'existingModels'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|max:255|unique:vehicle_models,name',
             'segment_id' => 'required|exists:segments,id',
-            'transmission_id' => 'required|exists:transmissions,id',
-            'fuel_type_id' => 'required|exists:fuel_types,id',
-            'dealer_location_id' => 'required|exists:dealer_locations,id',
-            'company_id' => 'required|exists:companies,id',
+            'transmission_ids' => 'required|array|min:1',
+            'transmission_ids.*' => 'exists:transmissions,id',
+            'fuel_type_ids' => 'required|array|min:1',
+            'fuel_type_ids.*' => 'exists:fuel_types,id',
+            'dealer_location_ids' => 'required|array|min:1',
+            'dealer_location_ids.*' => 'exists:dealer_locations,id',
+            'company_ids' => 'required|array|min:1',
+            'company_ids.*' => 'exists:companies,id',
             'status' => 'required|in:active,inactive',
         ]);
 
-        VehicleModel::create($validated);
+        $vehicleModel = VehicleModel::create([
+            'name' => $validated['name'],
+            'segment_id' => $validated['segment_id'],
+            'status' => $validated['status']
+        ]);
+
+        // Attach many-to-many relationships
+        $vehicleModel->transmissions()->attach($validated['transmission_ids']);
+        $vehicleModel->fuelTypes()->attach($validated['fuel_type_ids']);
+        $vehicleModel->dealerLocations()->attach($validated['dealer_location_ids']);
+        $vehicleModel->companies()->attach($validated['company_ids']);
 
         return redirect()->route('vehicle-models.index')
             ->with('success', 'Vehicle model created successfully.');
@@ -63,7 +78,7 @@ class VehicleModelController extends Controller
 
     public function show(VehicleModel $vehicleModel)
     {
-        $vehicleModel->load(['company', 'dealerLocation', 'segment', 'transmission', 'fuelType']);
+        $vehicleModel->load(['companies', 'dealerLocations', 'segment', 'transmissions', 'fuelTypes']);
         return view('vehicle-models.show', compact('vehicleModel'));
     }
 
@@ -84,16 +99,30 @@ class VehicleModelController extends Controller
     public function update(Request $request, VehicleModel $vehicleModel)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|max:255|unique:vehicle_models,name,' . $vehicleModel->id,
             'segment_id' => 'required|exists:segments,id',
-            'transmission_id' => 'required|exists:transmissions,id',
-            'fuel_type_id' => 'required|exists:fuel_types,id',
-            'dealer_location_id' => 'required|exists:dealer_locations,id',
-            'company_id' => 'required|exists:companies,id',
+            'transmission_ids' => 'required|array|min:1',
+            'transmission_ids.*' => 'exists:transmissions,id',
+            'fuel_type_ids' => 'required|array|min:1',
+            'fuel_type_ids.*' => 'exists:fuel_types,id',
+            'dealer_location_ids' => 'required|array|min:1',
+            'dealer_location_ids.*' => 'exists:dealer_locations,id',
+            'company_ids' => 'required|array|min:1',
+            'company_ids.*' => 'exists:companies,id',
             'status' => 'required|in:active,inactive',
         ]);
 
-        $vehicleModel->update($validated);
+        $vehicleModel->update([
+            'name' => $validated['name'],
+            'segment_id' => $validated['segment_id'],
+            'status' => $validated['status']
+        ]);
+
+        // Sync many-to-many relationships
+        $vehicleModel->transmissions()->sync($validated['transmission_ids']);
+        $vehicleModel->fuelTypes()->sync($validated['fuel_type_ids']);
+        $vehicleModel->dealerLocations()->sync($validated['dealer_location_ids']);
+        $vehicleModel->companies()->sync($validated['company_ids']);
 
         return redirect()->route('vehicle-models.index')
             ->with('success', 'Vehicle model updated successfully.');
@@ -105,5 +134,35 @@ class VehicleModelController extends Controller
 
         return redirect()->route('vehicle-models.index')
             ->with('success', 'Vehicle model deleted successfully.');
+    }
+
+    /**
+     * Get fuel types for a specific vehicle model
+     */
+    public function getFuelTypes(VehicleModel $vehicleModel)
+    {
+        try {
+            // Debug logging
+            \Log::info('Getting fuel types for vehicle model', ['model_id' => $vehicleModel->id, 'model_name' => $vehicleModel->name]);
+            
+            $fuelTypes = $vehicleModel->fuelTypes()->get(['id', 'name']);
+            
+            \Log::info('Fuel types found', ['count' => $fuelTypes->count(), 'fuel_types' => $fuelTypes->toArray()]);
+            
+            return response()->json([
+                'success' => true,
+                'fuelTypes' => $fuelTypes,
+                'model' => ['id' => $vehicleModel->id, 'name' => $vehicleModel->name],
+                'message' => 'Fuel types retrieved successfully'
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Error retrieving fuel types', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Error retrieving fuel types',
+                'error' => config('app.debug') ? $e->getMessage() : 'Internal server error'
+            ], 500);
+        }
     }
 }

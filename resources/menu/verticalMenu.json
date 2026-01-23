@@ -16,6 +16,7 @@
         "transmissions",
         "fuel-types",
         "vehicle-models",
+        "variants",
         "department",
         "designation",
         "subsegment"
@@ -62,6 +63,12 @@
           "name": "Vehicle Models",
           "slug": "vehicle-models",
           "icon": "menu-icon icon-base bx bx-car"
+        },
+        {
+          "url": "/variants",
+          "name": "Variants",
+          "slug": "variants",
+          "icon": "menu-icon icon-base bx bx-list-ul"
         },
         {
           "url": "/designation",

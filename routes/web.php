@@ -33,6 +33,7 @@ use App\Http\Controllers\Transmission\TransmissionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserRoleController;
 use App\Http\Controllers\VehicleModel\VehicleModelController;
+use App\Http\Controllers\Variant\VariantController;
 use Illuminate\Support\Facades\Route;
 
 // layout
@@ -245,6 +246,49 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{vehicleModel}', [VehicleModelController::class, 'destroy'])
             ->name('destroy')
             ->middleware('permission:vehicle-models:delete');
+            
+        // Get fuel types for a specific vehicle model
+        Route::get('/{vehicleModel}/fuel-types', [VehicleModelController::class, 'getFuelTypes'])
+            ->name('fuel-types')
+            ->middleware('permission:vehicle-models:view');
+
+    });
+
+    // ========== VARIANTS ==========
+    Route::prefix('variants')->name('variants.')->group(function () {
+
+        Route::get('/', [VariantController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:variants:view');
+
+        Route::get('/create', [VariantController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:variants:create');
+
+        Route::post('/', [VariantController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:variants:create');
+
+        Route::get('/{variant}', [VariantController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:variants:view');
+
+        Route::get('/{variant}/edit', [VariantController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:variants:edit');
+
+        Route::put('/{variant}', [VariantController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:variants:edit');
+
+        Route::delete('/{variant}', [VariantController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:variants:delete');
+
+        // AJAX route for getting fuel types based on vehicle model
+        Route::get('/ajax/fuel-types', [VariantController::class, 'getFuelTypes'])
+            ->name('get-fuel-types')
+            ->middleware('permission:variants:view');
 
     });
 

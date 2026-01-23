@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Http\Controllers\Variant;
+
+use App\Http\Controllers\Controller;
+use App\Models\Variant;
+use App\Models\VehicleModel;
+use App\Models\FuelType;
+use Illuminate\Http\Request;
+
+class VariantController extends Controller
+{
+    public function index(Request $request)
+    {
+        $variants = Variant::with(['vehicleModel', 'fuelTypes'])
+            ->when($request->name, fn($q) => $q->where('name', 'like', '%'.$request->name.'%'))
+            ->when($request->vehicle_model_id, fn($q) => $q->where('vehicle_model_id', $request->vehicle_model_id))
+            ->when($request->status, fn($q) => $q->where('status', $request->status))
+            ->orderBy('name')
+            ->paginate(10);
+
+        $activeVariants = Variant::active()->count();
+        $inactiveVariants = Variant::inactive()->count();
+        $vehicleModels = VehicleModel::active()->get();
+
+        return view('variants.index', compact('variants', 'activeVariants', 'inactiveVariants', 'vehicleModels'));
+    }
+
+    public function create()
+    {
+        $vehicleModels = VehicleModel::with('fuelTypes')->active()->get();
+        return view('variants.create', compact('vehicleModels'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'vehicle_model_id' => 'required|exists:vehicle_models,id',
+            'fuel_type_ids' => 'required|array|min:1',
+            'fuel_type_ids.*' => 'exists:fuel_types,id',
+            'status' => 'required|in:active,inactive',
+        ]);
+
+        // Validate that fuel types belong to the selected vehicle model
+        $vehicleModel = VehicleModel::with('fuelTypes')->find($validated['vehicle_model_id']);
+        $availableFuelTypeIds = $vehicleModel->fuelTypes->pluck('id')->toArray();
+        
+        foreach ($validated['fuel_type_ids'] as $fuelTypeId) {
+            if (!in_array($fuelTypeId, $availableFuelTypeIds)) {
+                return back()->withErrors(['fuel_type_ids' => 'Selected fuel types must belong to the chosen vehicle model.']);
+            }
+        }
+
+        $variant = Variant::create([
+            'name' => $validated['name'],
+            'vehicle_model_id' => $validated['vehicle_model_id'],
+            'status' => $validated['status']
+        ]);
+
+        $variant->fuelTypes()->attach($validated['fuel_type_ids']);
+
+        return redirect()->route('variants.index')
+            ->with('success', 'Variant created successfully.');
+    }
+
+    public function show(Variant $variant)
+    {
+        $variant->load(['vehicleModel', 'fuelTypes']);
+        return view('variants.show', compact('variant'));
+    }
+
+    public function edit(Variant $variant)
+    {
+        $vehicleModels = VehicleModel::with('fuelTypes')->active()->get();
+        $variant->load(['vehicleModel', 'fuelTypes']);
+        return view('variants.edit', compact('variant', 'vehicleModels'));
+    }
+
+    public function update(Request $request, Variant $variant)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'vehicle_model_id' => 'required|exists:vehicle_models,id',
+            'fuel_type_ids' => 'required|array|min:1',
+            'fuel_type_ids.*' => 'exists:fuel_types,id',
+            'status' => 'required|in:active,inactive',
+        ]);
+
+        // Validate that fuel types belong to the selected vehicle model
+        $vehicleModel = VehicleModel::with('fuelTypes')->find($validated['vehicle_model_id']);
+        $availableFuelTypeIds = $vehicleModel->fuelTypes->pluck('id')->toArray();
+        
+        foreach ($validated['fuel_type_ids'] as $fuelTypeId) {
+            if (!in_array($fuelTypeId, $availableFuelTypeIds)) {
+                return back()->withErrors(['fuel_type_ids' => 'Selected fuel types must belong to the chosen vehicle model.']);
+            }
+        }
+
+        $variant->update([
+            'name' => $validated['name'],
+            'vehicle_model_id' => $validated['vehicle_model_id'],
+            'status' => $validated['status']
+        ]);
+
+        $variant->fuelTypes()->sync($validated['fuel_type_ids']);
+
+        return redirect()->route('variants.index')
+            ->with('success', 'Variant updated successfully.');
+    }
+
+    public function destroy(Variant $variant)
+    {
+        $variant->fuelTypes()->detach();
+        $variant->delete();
+
+        return redirect()->route('variants.index')
+            ->with('success', 'Variant deleted successfully.');
+    }
+
+    // AJAX method to get fuel types based on vehicle model
+    public function getFuelTypes(Request $request)
+    {
+        $vehicleModel = VehicleModel::with('fuelTypes')->find($request->vehicle_model_id);
+        
+        if (!$vehicleModel) {
+            return response()->json(['fuel_types' => []]);
+        }
+
+        return response()->json([
+            'fuel_types' => $vehicleModel->fuelTypes->map(function($fuelType) {
+                return [
+                    'id' => $fuelType->id,
+                    'name' => $fuelType->name
+                ];
+            })
+        ]);
+    }
+}

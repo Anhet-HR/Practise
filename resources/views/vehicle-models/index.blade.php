@@ -153,17 +153,25 @@
                                 <span class="badge bg-label-info fs-12px">{{ $model->segment->name }}</span>
                             </td>
                             <td>
-                                <span class="badge bg-label-success fs-12px">{{ $model->fuelType->name }}</span>
+                                @foreach($model->fuelTypes as $fuelType)
+                                    <span class="badge bg-label-success fs-12px me-1 mb-1">{{ $fuelType->name }}</span>
+                                @endforeach
                             </td>
                             <td>
-                                <span class="badge bg-label-warning fs-12px">{{ $model->transmission->name }}</span>
+                                @foreach($model->transmissions as $transmission)
+                                    <span class="badge bg-label-warning fs-12px me-1 mb-1">{{ $transmission->name }}</span>
+                                @endforeach
                             </td>
                             <td>
-                                <div class="fw-semibold fs-12px">{{ $model->company->name }}</div>
-                                <small class="text-muted">{{ $model->company->code }}</small>
+                                @foreach($model->companies as $company)
+                                    <div class="fw-semibold fs-12px">{{ $company->name }}</div>
+                                    <small class="text-muted d-block mb-1">{{ $company->code }}</small>
+                                @endforeach
                             </td>
                             <td>
-                                <small class="text-muted">{{ $model->dealerLocation->city }}, {{ $model->dealerLocation->name }}</small>
+                                @foreach($model->dealerLocations as $location)
+                                    <small class="text-muted d-block">{{ $location->city }}, {{ $location->name }}</small>
+                                @endforeach
                             </td>
                             <td>
                                 @if($model->status === 'active')
