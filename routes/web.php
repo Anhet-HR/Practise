@@ -257,6 +257,11 @@ Route::middleware(['auth'])->group(function () {
     // ========== VARIANTS ==========
     Route::prefix('variants')->name('variants.')->group(function () {
 
+        // AJAX route MUST come before {variant} parameter route
+        Route::get('/ajax/fuel-types', [VariantController::class, 'getFuelTypes'])
+            ->name('get-fuel-types')
+            ->middleware('permission:variants:view');
+
         Route::get('/', [VariantController::class, 'index'])
             ->name('index')
             ->middleware('permission:variants:view');
@@ -284,11 +289,6 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/{variant}', [VariantController::class, 'destroy'])
             ->name('destroy')
             ->middleware('permission:variants:delete');
-
-        // AJAX route for getting fuel types based on vehicle model
-        Route::get('/ajax/fuel-types', [VariantController::class, 'getFuelTypes'])
-            ->name('get-fuel-types')
-            ->middleware('permission:variants:view');
 
     });
 

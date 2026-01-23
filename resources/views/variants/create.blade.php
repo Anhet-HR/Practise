@@ -177,6 +177,7 @@
                             <div class="row g-4">
                                 <div class="col-12">
                                     <label class="form-label fw-medium mb-2">Available Fuel Types <span class="text-danger">*</span></label>
+                                    
                                     <select class="form-select select2 @error('fuel_type_ids') is-invalid @enderror" 
                                             name="fuel_type_ids[]" 
                                             multiple 
@@ -186,9 +187,16 @@
                                             disabled>
                                         <option value="">Select vehicle model first</option>
                                     </select>
-                                    <small class="text-muted mt-2">
+                                    
+                                    <!-- Test Button for AJAX -->
+                                    <button type="button" id="test_ajax_btn" class="btn btn-sm btn-warning mt-2" onclick="testAjaxCall()">
+                                        🧪 Test AJAX Call
+                                    </button>
+                                    <div id="ajax_result" class="mt-2 p-2 bg-light border rounded" style="display:none; font-family: monospace; font-size: 12px;"></div>
+                                    
+                                    <small class="text-muted mt-2 d-block">
                                         <i class="bx bx-info-circle me-1"></i>
-                                        Fuel types will be loaded based on the selected vehicle model. If no options appear, the vehicle model has no associated fuel types.
+                                        Fuel types will be loaded based on the selected vehicle model.
                                     </small>
                                     @error('fuel_type_ids')
                                         <div class="invalid-feedback mt-1">{{ $message }}</div>
@@ -248,101 +256,252 @@
 
 @section('page-script')
 <script>
-$(function() {
-    // Initialize Select2 for fuel types
-    $('#fuel_type_select').select2({
-        theme: 'bootstrap-5',
-        width: '100%',
-        placeholder: function() {
-            return $(this).data('placeholder');
-        },
-        allowClear: true,
-        tags: false,
-        tokenSeparators: [',']
-    });
-
-    // Status toggle sync
-    $('#statusSwitch').on('change', function() {
-        $('#status').val(this.checked ? 'active' : 'inactive');
-    });
-
-    // Handle vehicle model change to load fuel types
-    $('#vehicle_model_select').on('change', function() {
-        var vehicleModelId = $(this).val();
-        var fuelTypeSelect = $('#fuel_type_select');
-        
-        console.log('Vehicle Model ID changed to:', vehicleModelId);
-        
-        // Clear and disable fuel type select
-        fuelTypeSelect.empty().append('<option value="">Loading...</option>');
-        fuelTypeSelect.prop('disabled', true);
-        
-        if (vehicleModelId) {
-            $.ajax({
-                url: '{{ route("variants.get-fuel-types") }}',
-                type: 'GET',
-                data: { vehicle_model_id: vehicleModelId },
-                beforeSend: function() {
-                    console.log('Making AJAX request to load fuel types');
-                },
-                success: function(response) {
-                    console.log('AJAX Response received:', response);
-                    
-                    fuelTypeSelect.empty();
-                    
-                    if (response.fuel_types && response.fuel_types.length > 0) {
-                        // Add placeholder option
-                        fuelTypeSelect.append('<option value="">Select fuel types</option>');
-                        
-                        // Add fuel type options
-                        $.each(response.fuel_types, function(index, fuelType) {
-                            fuelTypeSelect.append('<option value="' + fuelType.id + '">' + fuelType.name + '</option>');
-                        });
-                        
-                        fuelTypeSelect.prop('disabled', false);
-                        console.log('Added', response.fuel_types.length, 'fuel type options');
-                    } else {
-                        fuelTypeSelect.append('<option value="">No fuel types available for this model</option>');
-                        console.log('No fuel types available for this vehicle model');
-                    }
-                    
-                    // Refresh Select2
-                    fuelTypeSelect.trigger('change');
-                },
-                error: function(xhr, status, error) {
-                    console.error('AJAX Error:', status, error);
-                    fuelTypeSelect.empty().append('<option value="">Error loading fuel types</option>');
-                }
-            });
-        } else {
-            fuelTypeSelect.empty().append('<option value="">Select vehicle model first</option>');
-            console.log('No vehicle model selected');
-        }
-    });
-
-    // Form validation
-    FormValidation.formValidation('#variantForm', {
-        fields: {
-            name: { validators: { notEmpty: { message: 'Variant name is required' } } },
-            vehicle_model_id: { validators: { notEmpty: { message: 'Please select a vehicle model' } } },
-            'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } }
-        },
-        plugins: {
-            bootstrap5: new FormValidation.plugins.Bootstrap5(),
-            submitButton: new FormValidation.plugins.SubmitButton()
-        }
-    });
-
-    // Trigger initial load if there's an old value
-    @if(old('vehicle_model_id'))
-        $('#vehicle_model_select').trigger('change');
-        setTimeout(function() {
-            @if(old('fuel_type_ids'))
-                var oldFuelTypes = {!! json_encode(old('fuel_type_ids')) !!};
-                $('#fuel_type_select').val(oldFuelTypes).trigger('change');
-            @endif
-        }, 500);
-    @endif
+// Wait for complete page load
+window.addEventListener('load', function() {
+    console.log('Page fully loaded');
+    initVariantForm();
 });
+
+// Also try on DOMContentLoaded as backup
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM Content Loaded');
+    setTimeout(initVariantForm, 500);
+});
+
+var formInitialized = false;
+
+function initVariantForm() {
+    if (formInitialized) return;
+    formInitialized = true;
+    
+    console.log('=== Initializing Variant Form ===');
+    
+    var vehicleModelSelect = document.getElementById('vehicle_model_select');
+    var fuelTypeSelect = document.getElementById('fuel_type_select');
+    
+    if (!vehicleModelSelect) {
+        console.error('Vehicle model select not found!');
+        return;
+    }
+    
+    if (!fuelTypeSelect) {
+        console.error('Fuel type select not found!');
+        return;
+    }
+    
+    console.log('Elements found successfully');
+    
+    // Initialize fuel type Select2 if available
+    if (typeof $ !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
+        console.log('Select2 is available');
+        try {
+            $(fuelTypeSelect).select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: 'Select vehicle model first',
+                allowClear: false
+            });
+            $(fuelTypeSelect).prop('disabled', true);
+        } catch(e) {
+            console.error('Select2 init error:', e);
+        }
+    }
+    
+    // Status toggle sync
+    var statusSwitch = document.getElementById('statusSwitch');
+    var statusSelect = document.getElementById('status');
+    if (statusSwitch && statusSelect) {
+        statusSwitch.addEventListener('change', function() {
+            statusSelect.value = this.checked ? 'active' : 'inactive';
+        });
+    }
+    
+    // Load fuel types function
+    function loadFuelTypes(vehicleModelId) {
+        console.log('Loading fuel types for model:', vehicleModelId);
+        
+        if (!vehicleModelId) {
+            resetFuelTypeSelect();
+            return;
+        }
+        
+        // Destroy Select2 if exists
+        if (typeof $ !== 'undefined' && $(fuelTypeSelect).hasClass('select2-hidden-accessible')) {
+            $(fuelTypeSelect).select2('destroy');
+        }
+        
+        // Clear and show loading
+        fuelTypeSelect.innerHTML = '<option value="">Loading...</option>';
+        fuelTypeSelect.disabled = true;
+        
+        // Build URL
+        var baseUrl = '{{ url("variants/ajax/fuel-types") }}';
+        var url = baseUrl + '?vehicle_model_id=' + vehicleModelId;
+        
+        console.log('AJAX URL:', url);
+        
+        // Make fetch request
+        fetch(url, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+            },
+            credentials: 'same-origin'
+        })
+        .then(function(response) {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
+            }
+            return response.json();
+        })
+        .then(function(data) {
+            console.log('Response data:', data);
+            
+            fuelTypeSelect.innerHTML = '';
+            
+            if (data.fuel_types && data.fuel_types.length > 0) {
+                console.log('Found ' + data.fuel_types.length + ' fuel types');
+                
+                data.fuel_types.forEach(function(fuelType) {
+                    var option = document.createElement('option');
+                    option.value = fuelType.id;
+                    option.textContent = fuelType.name;
+                    fuelTypeSelect.appendChild(option);
+                    console.log('Added option:', fuelType.name);
+                });
+                
+                fuelTypeSelect.disabled = false;
+                
+                // Reinitialize Select2
+                if (typeof $ !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
+                    $(fuelTypeSelect).select2({
+                        theme: 'bootstrap-5',
+                        width: '100%',
+                        placeholder: 'Select fuel types',
+                        allowClear: true
+                    });
+                }
+                
+                console.log('Fuel types loaded successfully!');
+            } else {
+                console.log('No fuel types found');
+                fuelTypeSelect.innerHTML = '<option value="">No fuel types available</option>';
+                fuelTypeSelect.disabled = true;
+                
+                if (typeof $ !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
+                    $(fuelTypeSelect).select2({
+                        theme: 'bootstrap-5',
+                        width: '100%',
+                        placeholder: 'No fuel types available'
+                    });
+                }
+            }
+        })
+        .catch(function(error) {
+            console.error('Fetch error:', error);
+            fuelTypeSelect.innerHTML = '<option value="">Error loading fuel types</option>';
+            fuelTypeSelect.disabled = true;
+            
+            if (typeof $ !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
+                $(fuelTypeSelect).select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: 'Error loading options'
+                });
+            }
+        });
+    }
+    
+    function resetFuelTypeSelect() {
+        if (typeof $ !== 'undefined' && $(fuelTypeSelect).hasClass('select2-hidden-accessible')) {
+            $(fuelTypeSelect).select2('destroy');
+        }
+        fuelTypeSelect.innerHTML = '<option value="">Select vehicle model first</option>';
+        fuelTypeSelect.disabled = true;
+        
+        if (typeof $ !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
+            $(fuelTypeSelect).select2({
+                theme: 'bootstrap-5',
+                width: '100%',
+                placeholder: 'Select vehicle model first'
+            });
+        }
+    }
+    
+    // Add event listener using native JavaScript
+    vehicleModelSelect.addEventListener('change', function() {
+        console.log('Vehicle model changed to:', this.value);
+        loadFuelTypes(this.value);
+    });
+    
+    // Check if already has a value selected
+    if (vehicleModelSelect.value) {
+        console.log('Initial value found:', vehicleModelSelect.value);
+        loadFuelTypes(vehicleModelSelect.value);
+    }
+    
+    // Form validation
+    if (typeof FormValidation !== 'undefined') {
+        FormValidation.formValidation(document.getElementById('variantForm'), {
+            fields: {
+                name: { validators: { notEmpty: { message: 'Variant name is required' } } },
+                vehicle_model_id: { validators: { notEmpty: { message: 'Please select a vehicle model' } } },
+                'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } }
+            },
+            plugins: {
+                bootstrap5: new FormValidation.plugins.Bootstrap5(),
+                submitButton: new FormValidation.plugins.SubmitButton()
+            }
+        });
+    }
+    
+    console.log('=== Variant Form Initialization Complete ===');
+}
+
+// Global test function for AJAX debugging
+function testAjaxCall() {
+    var vehicleModelSelect = document.getElementById('vehicle_model_select');
+    var resultDiv = document.getElementById('ajax_result');
+    var modelId = vehicleModelSelect ? vehicleModelSelect.value : null;
+    
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = '<strong>Testing AJAX...</strong><br>';
+    resultDiv.innerHTML += 'Selected Model ID: ' + (modelId || 'NONE') + '<br>';
+    
+    if (!modelId) {
+        resultDiv.innerHTML += '<span style="color:red;">ERROR: Please select a vehicle model first!</span>';
+        return;
+    }
+    
+    var url = '{{ url("variants/ajax/fuel-types") }}?vehicle_model_id=' + modelId;
+    resultDiv.innerHTML += 'URL: ' + url + '<br>';
+    resultDiv.innerHTML += 'Making request...<br>';
+    
+    fetch(url, {
+        method: 'GET',
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        },
+        credentials: 'same-origin'
+    })
+    .then(function(response) {
+        resultDiv.innerHTML += 'Response Status: ' + response.status + '<br>';
+        return response.text();
+    })
+    .then(function(text) {
+        resultDiv.innerHTML += '<strong>Response Body:</strong><br>';
+        resultDiv.innerHTML += '<pre style="white-space:pre-wrap;word-break:break-all;">' + text + '</pre>';
+        console.log('Test AJAX Response:', text);
+    })
+    .catch(function(error) {
+        resultDiv.innerHTML += '<span style="color:red;">FETCH ERROR: ' + error.message + '</span>';
+        console.error('Test AJAX Error:', error);
+    });
+}
 </script>
 @endsection

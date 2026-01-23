@@ -124,16 +124,23 @@ class VariantController extends Controller
         $vehicleModel = VehicleModel::with('fuelTypes')->find($request->vehicle_model_id);
         
         if (!$vehicleModel) {
-            return response()->json(['fuel_types' => []]);
+            return response()->json([
+                'success' => false,
+                'fuel_types' => [],
+                'message' => 'Vehicle model not found'
+            ]);
         }
 
         return response()->json([
+            'success' => true,
             'fuel_types' => $vehicleModel->fuelTypes->map(function($fuelType) {
                 return [
                     'id' => $fuelType->id,
                     'name' => $fuelType->name
                 ];
-            })
+            }),
+            'model_name' => $vehicleModel->name,
+            'message' => 'Fuel types loaded successfully'
         ]);
     }
 }
