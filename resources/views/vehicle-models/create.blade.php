@@ -70,6 +70,7 @@
             transition: all 0.2s ease;
             padding: 8px;
             cursor: pointer;
+            z-index: 1;
         }
         .multi-select-container:focus-within,
         .multi-select-container.active {
@@ -77,6 +78,7 @@
             background: white;
             box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
             transform: translateY(-1px);
+            z-index: 1000;
         }
         .selected-tags {
             display: flex;
@@ -118,18 +120,18 @@
         }
         .multi-select-dropdown {
             position: absolute;
-            top: 100%;
-            left: -2px;
-            right: -2px;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
             background: white;
             border: 2px solid #6366f1;
             border-radius: 12px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.15);
-            z-index: 1050;
-            max-height: 250px;
+            z-index: 9999;
+            max-height: 200px;
             overflow-y: auto;
             display: none;
-            margin-top: 4px;
+            margin: 0;
         }
         .multi-select-dropdown.show {
             display: block !important;
@@ -141,6 +143,10 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .multi-select-option:last-child {
+            border-bottom: none;
         }
         .multi-select-option:hover {
             background: #f3f4f6;
@@ -159,6 +165,7 @@
             align-items: center;
             justify-content: center;
             transition: all 0.2s;
+            flex-shrink: 0;
         }
         .option-checkbox.checked {
             background: #6366f1;
@@ -168,6 +175,15 @@
         @keyframes tagAppear {
             from { opacity: 0; transform: scale(0.8); }
             to { opacity: 1; transform: scale(1); }
+        }
+        
+        /* Ensure form sections have proper spacing */
+        .form-section {
+            padding: 2rem 2.5rem;
+            position: relative;
+        }
+        .form-section .row {
+            margin-bottom: 1rem;
         }
     </style>
 @endsection
@@ -206,33 +222,17 @@
                                 Model Information
                             </div>
                             <div class="row g-4">
-                                <div class="col-12 col-lg-6">
+                                <div class="col-12 col-lg-8">
                                     <label class="form-label fw-medium mb-2">Model Name <span class="text-danger">*</span></label>
                                     <input type="text"
                                            class="form-control input-modern @error('name') is-invalid @enderror"
                                            name="name"
                                            value="{{ old('name') }}"
                                            required
-                                           placeholder="XUV500, XUV700, Scorpio">
+                                           placeholder="XUV700, Scorpio N, XUV400">
                                     @error('name')
                                         <div class="invalid-feedback mt-1">{{ $message }}</div>
                                     @enderror
-                                </div>
-                                <div class="col-12 col-lg-6">
-                                    <label class="form-label fw-medium mb-2">Base Vehicle Model</label>
-                                    <select class="form-select input-modern" id="base_vehicle_model" name="base_vehicle_model">
-                                        <option value="">Select existing model (optional)</option>
-                                        @if(isset($existingModels))
-                                            @foreach($existingModels as $model)
-                                                <option value="{{ $model->id }}" {{ old('base_vehicle_model') == $model->id ? 'selected' : '' }}>
-                                                    {{ $model->name }}
-                                                </option>
-                                            @endforeach
-                                        @endif
-                                    </select>
-                                    <small class="text-muted">Select a model to copy its fuel type configuration</small>
-                                    {{-- Debug button --}}
-                                    <button type="button" id="test-ajax" class="btn btn-sm btn-outline-info mt-2" style="display: none;">Test AJAX Connection</button>
                                 </div>
                             </div>
                         </div>
@@ -244,7 +244,7 @@
                                 Configuration
                             </div>
                             <div class="row g-3">
-                                <div class="col-md-6 col-lg-3">
+                                <div class="col-md-3">
                                     <label class="form-label fw-medium mb-2">Segment <span class="text-danger">*</span></label>
                                     <select class="form-select input-modern @error('segment_id') is-invalid @enderror" name="segment_id" required>
                                         <option value="">Select Segment</option>
@@ -255,11 +255,8 @@
                                         @endforeach
                                     </select>
                                 </div>
-                                <div class="col-md-6 col-lg-3">
+                                <div class="col-md-3">
                                     <label class="form-label fw-medium mb-2">Fuel Type <span class="text-danger">*</span></label>
-                                    <div id="fuel-type-status" class="mb-2">
-                                        <small class="text-muted">Select a base model to load fuel types or choose manually</small>
-                                    </div>
                                     
                                     <div class="multi-select-container" data-target="fuel_type_ids">
                                         <div class="selected-tags" id="fuel-tags"></div>
@@ -271,12 +268,6 @@
                                                     <span>{{ $fuelType->name }}</span>
                                                 </div>
                                             @endforeach
-                                        </div>
-                                        <div id="fuel-loading" class="text-center py-3" style="display: none;">
-                                            <div class="spinner-border spinner-border-sm text-primary" role="status">
-                                                <span class="visually-hidden">Loading...</span>
-                                            </div>
-                                            <small class="text-muted d-block mt-1">Loading fuel types...</small>
                                         </div>
                                     </div>
                                     <select name="fuel_type_ids[]" multiple style="display: none;" id="fuel_type_ids" required>
@@ -290,7 +281,7 @@
                                         <div class="invalid-feedback mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
-                                <div class="col-md-6 col-lg-3">
+                                <div class="col-md-3">
                                     <label class="form-label fw-medium mb-2">Transmission <span class="text-danger">*</span></label>
                                     <div class="multi-select-container" data-target="transmission_ids">
                                         <div class="selected-tags" id="transmission-tags"></div>
@@ -315,7 +306,7 @@
                                         <div class="invalid-feedback mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
-                                <div class="col-md-6 col-lg-3">
+                                <div class="col-md-3">
                                     <label class="form-label fw-medium mb-2">Company <span class="text-danger">*</span></label>
                                     <div class="multi-select-container" data-target="company_ids">
                                         <div class="selected-tags" id="company-tags"></div>
@@ -342,7 +333,7 @@
                                 </div>
                             </div>
                             <div class="row g-3 mt-3">
-                                <div class="col-md-6 col-lg-4">
+                                <div class="col-md-8">
                                     <label class="form-label fw-medium mb-2">Dealer Location <span class="text-danger">*</span></label>
                                     <div class="multi-select-container" data-target="dealer_location_ids">
                                         <div class="selected-tags" id="dealer-tags"></div>
@@ -438,7 +429,7 @@ $(function() {
             container.on('click', function(e) {
                 e.stopPropagation();
                 
-                // Close other dropdowns
+                // Close other dropdowns first
                 $('.multi-select-dropdown').not(dropdown).removeClass('show').hide();
                 $('.multi-select-container').not(container).removeClass('active');
                 
@@ -447,6 +438,8 @@ $(function() {
                     dropdown.removeClass('show').hide();
                     container.removeClass('active');
                 } else {
+                    // Position dropdown properly to avoid overlap
+                    positionDropdown(container, dropdown);
                     dropdown.addClass('show').show();
                     container.addClass('active');
                 }
@@ -503,6 +496,45 @@ $(function() {
                 $('.multi-select-container').removeClass('active');
             }
         });
+        
+        // Close dropdowns on scroll to prevent positioning issues
+        $(window).on('scroll', function() {
+            $('.multi-select-dropdown').removeClass('show').hide();
+            $('.multi-select-container').removeClass('active');
+        });
+    }
+    
+    // Function to position dropdown to avoid overlap
+    function positionDropdown(container, dropdown) {
+        const containerOffset = container.offset();
+        const containerHeight = container.outerHeight();
+        const dropdownHeight = 200; // max-height from CSS
+        const windowHeight = $(window).height();
+        const scrollTop = $(window).scrollTop();
+        
+        // Calculate space below and above the container
+        const spaceBelow = windowHeight - (containerOffset.top - scrollTop + containerHeight);
+        const spaceAbove = containerOffset.top - scrollTop;
+        
+        // Reset any previous positioning
+        dropdown.css({
+            'top': '',
+            'bottom': '',
+            'transform': ''
+        });
+        
+        // If not enough space below, but more space above, show dropdown above
+        if (spaceBelow < dropdownHeight && spaceAbove > spaceBelow) {
+            dropdown.css({
+                'top': 'auto',
+                'bottom': 'calc(100% + 4px)'
+            });
+        } else {
+            dropdown.css({
+                'top': 'calc(100% + 4px)',
+                'bottom': 'auto'
+            });
+        }
     }
     
     function addTag(value, text, tagsContainer, hiddenSelect) {
@@ -553,133 +585,6 @@ $(function() {
     console.log('Document ready, initializing multi-select...');
     console.log('Fuel types available:', $('#fuel-dropdown .multi-select-option').length);
     initMultiSelect();
-    
-    // Show debug button in development
-    @if(config('app.debug'))
-        $('#test-ajax').show();
-        $('#test-ajax').on('click', function() {
-            const modelId = $('#base_vehicle_model').val();
-            if (modelId) {
-                console.log('Testing AJAX with model ID:', modelId);
-                loadModelFuelTypes(modelId);
-            } else {
-                alert('Please select a vehicle model first');
-            }
-        });
-    @endif
-    
-    // Handle base vehicle model selection
-    $('#base_vehicle_model').on('change', function() {
-        const selectedModelId = $(this).val();
-        console.log('Base vehicle model selected:', selectedModelId);
-        
-        if (selectedModelId) {
-            loadModelFuelTypes(selectedModelId);
-        } else {
-            resetFuelTypes();
-        }
-    });
-    
-    // Function to load fuel types for selected model
-    function loadModelFuelTypes(modelId) {
-        console.log('Loading fuel types for model ID:', modelId);
-        
-        // Show loading state
-        $('#fuel-loading').show();
-        $('#fuel-type-status').html('<small class="text-primary"><i class="bx bx-loader-alt bx-spin"></i> Loading fuel types for selected model...</small>');
-        
-        // Construct the URL using Laravel route helper
-        const url = "{{ route('vehicle-models.fuel-types', ':modelId') }}".replace(':modelId', modelId);
-        console.log('AJAX URL:', url);
-        
-        // Make AJAX request to get model fuel types
-        $.ajax({
-            url: url,
-            method: 'GET',
-            headers: {
-                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            timeout: 10000,
-            success: function(response) {
-                console.log('AJAX Success Response:', response);
-                
-                if (response.success && response.fuelTypes && response.fuelTypes.length > 0) {
-                    updateFuelTypesDropdown(response.fuelTypes);
-                    $('#fuel-type-status').html(`<small class="text-success"><i class="bx bx-check"></i> ${response.fuelTypes.length} fuel types loaded from selected model</small>`);
-                } else {
-                    $('#fuel-type-status').html('<small class="text-warning"><i class="bx bx-info-circle"></i> No fuel types found for this model</small>');
-                    resetFuelTypes();
-                }
-            },
-            error: function(xhr, status, error) {
-                console.error('AJAX Error:', {
-                    status: xhr.status,
-                    statusText: xhr.statusText,
-                    responseText: xhr.responseText,
-                    error: error
-                });
-                
-                let errorMsg = 'Error loading fuel types. Please select manually.';
-                if (xhr.status === 404) {
-                    errorMsg = 'Vehicle model not found.';
-                } else if (xhr.status === 403) {
-                    errorMsg = 'Permission denied.';
-                } else if (xhr.status === 0) {
-                    errorMsg = 'Network error. Please check your connection.';
-                }
-                
-                $('#fuel-type-status').html(`<small class="text-danger"><i class="bx bx-error"></i> ${errorMsg}</small>`);
-                resetFuelTypes();
-            },
-            complete: function() {
-                $('#fuel-loading').hide();
-            }
-        });
-    }
-    
-    // Function to update fuel types dropdown
-    function updateFuelTypesDropdown(fuelTypes) {
-        console.log('Updating dropdown with fuel types:', fuelTypes);
-        
-        // Clear existing selections
-        clearFuelTypeSelections();
-        
-        // Auto-select the fuel types from the model
-        fuelTypes.forEach(function(fuelType) {
-            console.log('Processing fuel type:', fuelType);
-            const option = $('#fuel-dropdown .multi-select-option[data-value="' + fuelType.id + '"]');
-            console.log('Found option element:', option.length);
-            
-            if (option.length > 0) {
-                option.addClass('selected');
-                option.find('.option-checkbox').addClass('checked').html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
-                
-                // Add tag
-                addTag(fuelType.id, fuelType.name, $('#fuel-tags'), $('#fuel_type_ids'));
-                console.log('Added fuel type tag:', fuelType.name);
-            }
-        });
-        
-        updatePlaceholder($('#fuel-tags'), $('#fuel-placeholder'));
-        console.log('Fuel types dropdown updated successfully');
-    }
-    
-    // Function to clear fuel type selections
-    function clearFuelTypeSelections() {
-        $('#fuel-tags').empty();
-        $('#fuel-dropdown .multi-select-option').removeClass('selected');
-        $('#fuel-dropdown .option-checkbox').removeClass('checked').html('');
-        $('#fuel_type_ids option').prop('selected', false);
-    }
-    
-    // Function to reset fuel types to manual selection
-    function resetFuelTypes() {
-        $('#fuel-type-status').html('<small class="text-muted">{{ $fuelTypes->count() }} fuel types available - select manually</small>');
-        clearFuelTypeSelections();
-        updatePlaceholder($('#fuel-tags'), $('#fuel-placeholder'));
-    }
 
     // Status toggle sync
     $('#statusSwitch').on('change', function() {
