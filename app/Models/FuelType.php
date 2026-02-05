@@ -20,6 +20,11 @@ class FuelType extends Model
     return $this->hasMany(VehicleModel::class);
   }
 
+  public function variants()
+  {
+    return $this->belongsToMany(Variant::class, 'variant_fuel_type');
+  }
+
   public function scopeActive($query)
   {
     return $query->where('status', 'active');

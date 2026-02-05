@@ -212,6 +212,19 @@
                         </div>
                         
                         <div class="info-item">
+                            <div class="info-label">Colours ({{ $vehicleModel->colours->count() }})</div>
+                            <div class="info-value">
+                                @if($vehicleModel->colours->count() > 0)
+                                    @foreach($vehicleModel->colours as $colour)
+                                        <span class="tag-item">{{ $colour->name }}</span>
+                                    @endforeach
+                                @else
+                                    <span class="text-muted">No colours configured</span>
+                                @endif
+                            </div>
+                        </div>
+                        
+                        <div class="info-item">
                             <div class="info-label">Dealer Locations ({{ $vehicleModel->dealerLocations->count() }})</div>
                             <div class="info-value">
                                 @if($vehicleModel->dealerLocations->count() > 0)

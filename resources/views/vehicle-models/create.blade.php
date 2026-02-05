@@ -333,6 +333,31 @@
                                 </div>
                             </div>
                             <div class="row g-3 mt-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-medium mb-2">Colour <span class="text-danger">*</span></label>
+                                    <div class="multi-select-container" data-target="colour_ids">
+                                        <div class="selected-tags" id="colour-tags"></div>
+                                        <div class="multi-select-placeholder" id="colour-placeholder">Select colours</div>
+                                        <div class="multi-select-dropdown" id="colour-dropdown">
+                                            @foreach($colours as $colour)
+                                                <div class="multi-select-option" data-value="{{ $colour->id }}">
+                                                    <div class="option-checkbox"></div>
+                                                    <span>{{ $colour->name }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    <select name="colour_ids[]" multiple style="display: none;" id="colour_ids" required>
+                                        @foreach($colours as $colour)
+                                            <option value="{{ $colour->id }}" {{ in_array($colour->id, old('colour_ids', [])) ? 'selected' : '' }}>
+                                                {{ $colour->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('colour_ids')
+                                        <div class="invalid-feedback mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
                                 <div class="col-md-8">
                                     <label class="form-label fw-medium mb-2">Dealer Location <span class="text-danger">*</span></label>
                                     <div class="multi-select-container" data-target="dealer_location_ids">
@@ -598,6 +623,7 @@ $(function() {
             segment_id: { validators: { notEmpty: { message: 'Select segment' } } },
             'transmission_ids[]': { validators: { choice: { min: 1, message: 'Select at least one transmission' } } },
             'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } },
+            'colour_ids[]': { validators: { choice: { min: 1, message: 'Select at least one colour' } } },
             'dealer_location_ids[]': { validators: { choice: { min: 1, message: 'Select at least one dealer location' } } },
             'company_ids[]': { validators: { choice: { min: 1, message: 'Select at least one company' } } }
         },

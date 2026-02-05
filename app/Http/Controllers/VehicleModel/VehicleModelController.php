@@ -7,6 +7,7 @@ use App\Models\VehicleModel;
 use App\Models\Segment;
 use App\Models\Transmission;
 use App\Models\FuelType;
+use App\Models\Colour;
 use App\Models\Company;
 use App\Models\DealerLocation;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\Http\Request;
 class VehicleModelController extends Controller
 {
     public function index(Request $request) {
-      $models = VehicleModel::with(['segment', 'transmissions', 'fuelTypes', 'companies', 'dealerLocations'])
+      $models = VehicleModel::with(['segment', 'transmissions', 'fuelTypes', 'colours', 'companies', 'dealerLocations'])
           ->when($request->name, fn($q) => $q->where('name', 'like', '%'.$request->name.'%'))
           ->when($request->segment_id, fn($q) => $q->where('segment_id', $request->segment_id))
           ->when($request->fuel_type_id, fn($q) => $q->whereHas('fuelTypes', fn($query) => $query->where('fuel_type_id', $request->fuel_type_id)))
@@ -37,11 +38,12 @@ class VehicleModelController extends Controller
         $segments = Segment::active()->get();
         $transmissions = Transmission::active()->get();
         $fuelTypes = FuelType::active()->get();
+        $colours = Colour::active()->get();
         $dealerLocations = DealerLocation::active()->get();
         $companies = Company::active()->get();
         $existingModels = VehicleModel::active()->get(['id', 'name']);
 
-        return view('vehicle-models.create', compact('segments', 'transmissions', 'fuelTypes', 'dealerLocations', 'companies', 'existingModels'));
+        return view('vehicle-models.create', compact('segments', 'transmissions', 'fuelTypes', 'colours', 'dealerLocations', 'companies', 'existingModels'));
     }
 
     public function store(Request $request)
@@ -53,6 +55,8 @@ class VehicleModelController extends Controller
             'transmission_ids.*' => 'exists:transmissions,id',
             'fuel_type_ids' => 'required|array|min:1',
             'fuel_type_ids.*' => 'exists:fuel_types,id',
+            'colour_ids' => 'required|array|min:1',
+            'colour_ids.*' => 'exists:colours,id',
             'dealer_location_ids' => 'required|array|min:1',
             'dealer_location_ids.*' => 'exists:dealer_locations,id',
             'company_ids' => 'required|array|min:1',
@@ -69,6 +73,7 @@ class VehicleModelController extends Controller
         // Attach many-to-many relationships
         $vehicleModel->transmissions()->attach($validated['transmission_ids']);
         $vehicleModel->fuelTypes()->attach($validated['fuel_type_ids']);
+        $vehicleModel->colours()->attach($validated['colour_ids']);
         $vehicleModel->dealerLocations()->attach($validated['dealer_location_ids']);
         $vehicleModel->companies()->attach($validated['company_ids']);
 
@@ -78,7 +83,7 @@ class VehicleModelController extends Controller
 
     public function show(VehicleModel $vehicleModel)
     {
-        $vehicleModel->load(['companies', 'dealerLocations', 'segment', 'transmissions', 'fuelTypes']);
+        $vehicleModel->load(['companies', 'dealerLocations', 'segment', 'transmissions', 'fuelTypes', 'colours']);
         return view('vehicle-models.show', compact('vehicleModel'));
     }
 
@@ -87,12 +92,13 @@ class VehicleModelController extends Controller
         $segments = Segment::active()->get();
         $transmissions = Transmission::active()->get();
         $fuelTypes = FuelType::active()->get();
+        $colours = Colour::active()->get();
         $companies = Company::active()->get();
         $dealerLocations = DealerLocation::active()->get();
 
         return view('vehicle-models.edit', compact(
             'vehicleModel', 'segments', 'transmissions',
-            'fuelTypes', 'companies', 'dealerLocations'
+            'fuelTypes', 'colours', 'companies', 'dealerLocations'
         ));
     }
 
@@ -105,6 +111,8 @@ class VehicleModelController extends Controller
             'transmission_ids.*' => 'exists:transmissions,id',
             'fuel_type_ids' => 'required|array|min:1',
             'fuel_type_ids.*' => 'exists:fuel_types,id',
+            'colour_ids' => 'required|array|min:1',
+            'colour_ids.*' => 'exists:colours,id',
             'dealer_location_ids' => 'required|array|min:1',
             'dealer_location_ids.*' => 'exists:dealer_locations,id',
             'company_ids' => 'required|array|min:1',
@@ -121,6 +129,7 @@ class VehicleModelController extends Controller
         // Sync many-to-many relationships
         $vehicleModel->transmissions()->sync($validated['transmission_ids']);
         $vehicleModel->fuelTypes()->sync($validated['fuel_type_ids']);
+        $vehicleModel->colours()->sync($validated['colour_ids']);
         $vehicleModel->dealerLocations()->sync($validated['dealer_location_ids']);
         $vehicleModel->companies()->sync($validated['company_ids']);
 

@@ -15,6 +15,7 @@
         "segments",
         "transmissions",
         "fuel-types",
+        "colours",
         "vehicle-models",
         "variants",
         "department",
@@ -59,6 +60,12 @@
           "icon": "menu-icon icon-base bx bx-gas-pump"
         },
         {
+          "url": "/colours",
+          "name": "Colours",
+          "slug": "colours",
+          "icon": "menu-icon icon-base bx bx-palette"
+        },
+        {
           "url": "/vehicle-models",
           "name": "Vehicle Models",
           "slug": "vehicle-models",
@@ -92,7 +99,8 @@
         "lead-sources",
         "lead-types",
         "lead-status",
-        "status-source"
+        "status-source",
+        "leads"
       ],
       "submenu": [
         {
@@ -124,6 +132,12 @@
           "name": "Status Source",
           "slug": "status-source",
           "icon": "menu-icon icon-base bx bx-list-check"
+        },
+        {
+          "url": "/leads",
+          "name": "Leads",
+          "slug": "leads",
+          "icon": "menu-icon icon-base bx bx-user-plus"
         }
       ]
     },

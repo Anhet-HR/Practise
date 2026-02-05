@@ -41,4 +41,19 @@ class Variant extends Model
     {
         return $this->vehicleModel ? $this->vehicleModel->fuelTypes : collect();
     }
+
+    public function transmissions()
+    {
+        return $this->belongsToMany(Transmission::class, 'transmission_variant');
+    }
+
+    public function colours()
+    {
+        return $this->belongsToMany(Colour::class, 'colour_variant');
+    }
+
+    public function getAvailableTransmissions()
+    {
+        return $this->vehicleModel ? $this->vehicleModel->transmissions : collect();
+    }
 }

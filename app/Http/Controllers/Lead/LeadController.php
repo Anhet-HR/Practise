@@ -1,0 +1,680 @@
+<?php
+
+namespace App\Http\Controllers\Lead;
+
+use App\Http\Controllers\Controller;
+use App\Models\Lead;
+use App\Models\LeadType;
+use App\Models\LeadSource;
+use App\Models\LeadStatus;
+use App\Models\EnquiryType;
+use App\Models\Segment;
+use App\Models\SubSegment;
+use App\Models\VehicleModel;
+use App\Models\Variant;
+use App\Models\FuelType;
+use App\Models\Transmission;
+use App\Models\Colour;
+use App\Models\Company;
+use App\Models\Location;
+use App\Models\DealerLocation;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Exception;
+
+class LeadController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        try {
+            $leadTypes = LeadType::all();
+            $leadSources = LeadSource::all();
+            $leadStatuses = LeadStatus::all();
+
+            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses'));
+        } catch (Exception $e) {
+            Log::error('Error loading leads index: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Unable to load leads. Please try again later.');
+        }
+    }
+
+    /**
+     * Get paginated data for AJAX requests
+     */
+    public function getData(Request $request)
+    {
+        try {
+            $query = Lead::with(['leadType', 'leadSource', 'leadStatus', 'creator', 'location', 'company']);
+            
+            // Apply filters
+            if ($request->filled('lead_type_id')) {
+                $query->where('lead_type_id', $request->lead_type_id);
+            }
+            
+            if ($request->filled('lead_source_id')) {
+                $query->where('lead_source_id', $request->lead_source_id);
+            }
+            
+            if ($request->filled('lead_status_id')) {
+                $query->where('lead_status_id', $request->lead_status_id);
+            }
+            
+            $leads = $query->orderBy('created_at', 'desc')->paginate(25);
+
+            return response()->json([
+                'success' => true,
+                'html' => view('lead.partials.table-rows', compact('leads'))->render(),
+                'pagination' => view('lead.partials.pagination', compact('leads'))->render()
+            ]);
+        } catch (Exception $e) {
+            Log::error('Error fetching leads data: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to load leads data. Please try again.'
+            ], 500);
+        }
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        try {
+            $enquiryTypes = EnquiryType::all();
+            $leadTypes = LeadType::all();
+            $leadSources = LeadSource::all();
+            $leadStatuses = LeadStatus::all();
+            $segments = Segment::active()->get();
+            $companies = Company::active()->get();
+            $customerLocations = Location::where('type', 'customer')->get();
+            $dealerLocations = DealerLocation::all();
+            $states = \App\Models\State::active()->orderBy('name')->get();
+            
+            // Occupation types (static array)
+            $occupationTypes = [
+                'Salaried - Private',
+                'Salaried - Government',
+                'Self Employed',
+                'Business Owner',
+                'Professional',
+                'Retired',
+                'Student',
+                'Homemaker',
+                'Other'
+            ];
+
+            return view('lead.create', compact(
+                'enquiryTypes',
+                'leadTypes',
+                'leadSources',
+                'leadStatuses',
+                'segments',
+                'companies',
+                'customerLocations',
+                'dealerLocations',
+                'occupationTypes',
+                'states'
+            ));
+        } catch (Exception $e) {
+            Log::error('Error loading lead create form: ' . $e->getMessage());
+            return redirect()->route('leads.index')->with('error', 'Unable to load create form. Please try again later.');
+        }
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                // Page 1 - Customer Details
+                'first_name' => 'required|string|max:255',
+                'last_name' => 'required|string|max:255',
+                'mobile_no' => 'required|string|max:20',
+                'email' => 'nullable|email|max:255',
+                
+                // Page 2 - Additional Details
+                'gender' => 'nullable|in:male,female,other',
+                'age_group' => 'nullable|in:under_30,30_to_40,above_40',
+                'customer_type' => 'nullable|in:individual,corporate',
+                'occupation_type' => 'nullable|string|max:255',
+                'city' => 'nullable|string|max:255',
+                'district' => 'nullable|string|max:255',
+                'state' => 'nullable|string|max:255',
+                'pincode' => 'nullable|string|max:10',
+                'country' => 'nullable|string|max:255',
+                
+                // Page 3 - Enquiry Details
+                'enquiry_type_id' => 'nullable|exists:enquiry_types,id',
+                'lead_source_id' => 'nullable|exists:lead_sources,id',
+                'lead_type_id' => 'nullable|exists:lead_types,id',
+                'lead_status_id' => 'nullable|exists:lead_statuses,id',
+                'segment_id' => 'nullable|exists:segments,id',
+                'sub_segment_id' => 'nullable|exists:sub_segments,id',
+                'vehicle_model_id' => 'nullable|exists:vehicle_models,id',
+                'quantity' => 'nullable|integer|min:1',
+                'variant_ids' => 'nullable|array',
+                'variant_ids.*' => 'exists:variants,id',
+                'fuel_type_ids' => 'nullable|array',
+                'fuel_type_ids.*' => 'exists:fuel_types,id',
+                'transmission_ids' => 'nullable|array',
+                'transmission_ids.*' => 'exists:transmissions,id',
+                'colour_ids' => 'nullable|array',
+                'colour_ids.*' => 'exists:colours,id',
+                
+                // Page 4 - Purchase Details
+                'purchase_type' => 'nullable|in:first_time_buy,exchange_buy,additional_buy,scrappage',
+                'exchange_vehicle_model' => 'nullable|string|max:255',
+                'exchange_fuel_type' => 'nullable|string|max:255',
+                'exchange_transmission' => 'nullable|string|max:255',
+                'exchange_manufacture_year' => 'nullable|integer|min:1900|max:' . (date('Y') + 1),
+                'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
+                'next_follow_up' => 'nullable|date',
+                
+                // Page 5 - Assignment
+                'company_id' => 'nullable|exists:companies,id',
+                'location_id' => 'nullable|exists:dealer_locations,id',
+                'assigned_to' => 'nullable|exists:users,id',
+                'additional_comments' => 'nullable|string',
+                'status' => 'required|in:active,inactive',
+            ]);
+
+            DB::beginTransaction();
+
+            $validated['created_by'] = Auth::id();
+
+            // Extract multi-select IDs before creating lead
+            $variantIds = $validated['variant_ids'] ?? [];
+            $fuelTypeIds = $validated['fuel_type_ids'] ?? [];
+            $transmissionIds = $validated['transmission_ids'] ?? [];
+            $colourIds = $validated['colour_ids'] ?? [];
+            
+            unset($validated['variant_ids'], $validated['fuel_type_ids'], $validated['transmission_ids'], $validated['colour_ids']);
+
+            $lead = Lead::create($validated);
+            
+            // Sync multi-select relationships
+            if (!empty($variantIds)) {
+                $lead->variants()->sync($variantIds);
+            }
+            if (!empty($fuelTypeIds)) {
+                $lead->fuelTypes()->sync($fuelTypeIds);
+            }
+            if (!empty($transmissionIds)) {
+                $lead->transmissions()->sync($transmissionIds);
+            }
+            if (!empty($colourIds)) {
+                $lead->colours()->sync($colourIds);
+            }
+
+            // Log activity
+            $lead->activities()->create([
+                'activity_type' => 'lead_created',
+                'title' => 'Lead Created',
+                'description' => 'Lead was created by ' . Auth::user()->name,
+                'activity_date' => now(),
+                'created_by' => Auth::id(),
+            ]);
+
+            DB::commit();
+
+            return redirect()->route('leads.index')
+                ->with('success', 'Lead created successfully.');
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Error creating lead: ' . $e->getMessage());
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Unable to create lead. Please check your input and try again.');
+        }
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(Lead $lead)
+    {
+        try {
+            $lead->load([
+                'leadType',
+                'leadSource',
+                'leadStatus',
+                'creator',
+                'company',
+                'attachments.uploader',
+                'calls.creator',
+                'activities.creator',
+                'notes.creator',
+                'tasks.assignedUser',
+                'tasks.creator',
+                'reminders.creator',
+                'tags.creator'
+            ]);
+
+            return view('lead.show', compact('lead'));
+        } catch (Exception $e) {
+            Log::error('Error loading lead details: ' . $e->getMessage());
+            return redirect()->route('leads.index')->with('error', 'Unable to load lead details. Please try again later.');
+        }
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Lead $lead)
+    {
+        try {
+            $enquiryTypes = EnquiryType::all();
+            $leadTypes = LeadType::all();
+            $leadSources = LeadSource::all();
+            $leadStatuses = LeadStatus::all();
+            $segments = Segment::active()->get();
+            $companies = Company::active()->get();
+            
+            // Load sub-segments if segment is selected
+            $subSegments = $lead->segment_id ? SubSegment::where('segment_id', $lead->segment_id)->get() : collect();
+            
+            // Load vehicle models if sub-segment is selected
+            $vehicleModels = $lead->sub_segment_id ? VehicleModel::where('segment_id', $lead->segment_id)->active()->get() : collect();
+            
+            // Load variants if vehicle model is selected
+            $variants = $lead->vehicle_model_id ? Variant::where('vehicle_model_id', $lead->vehicle_model_id)->active()->get() : collect();
+            
+            // Load locations if company is selected
+            $locations = $lead->company_id ? DealerLocation::where('company_id', $lead->company_id)->get() : collect();
+
+            
+            // Load sales consultants if location is selected
+            $salesConsultants = $lead->location_id ? User::whereJsonContains('dealer_location_id', $lead->location_id)->get() : collect();
+            
+            // Occupation types (static array)
+            $occupationTypes = [
+                'Salaried - Private',
+                'Salaried - Government',
+                'Self Employed',
+                'Business Owner',
+                'Professional',
+                'Retired',
+                'Student',
+                'Homemaker',
+                'Other'
+            ];
+            
+            // Load existing multi-select values
+            $lead->load(['variants', 'fuelTypes', 'transmissions', 'colours']);
+
+            return view('lead.edit', compact(
+                'lead',
+                'enquiryTypes',
+                'leadTypes',
+                'leadSources',
+                'leadStatuses',
+                'segments',
+                'subSegments',
+                'vehicleModels',
+                'variants',
+                'companies',
+                'locations',
+                'salesConsultants',
+                'occupationTypes'
+            ));
+        } catch (Exception $e) {
+            Log::error('Error loading lead edit form: ' . $e->getMessage());
+            return redirect()->route('leads.index')->with('error', 'Unable to load edit form. Please try again later.');
+        }
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, Lead $lead)
+    {
+        try {
+            $validated = $request->validate([
+                // Page 1 - Customer Details
+                'first_name' => 'required|string|max:255',
+                'last_name' => 'required|string|max:255',
+                'mobile_no' => 'required|string|max:20',
+                'email' => 'nullable|email|max:255',
+                
+                // Page 2 - Additional Details
+                'gender' => 'nullable|in:male,female,other',
+                'age_group' => 'nullable|in:under_30,30_to_40,above_40',
+                'customer_type' => 'nullable|in:individual,corporate',
+                'occupation_type' => 'nullable|string|max:255',
+                'city' => 'nullable|string|max:255',
+                'district' => 'nullable|string|max:255',
+                'state' => 'nullable|string|max:255',
+                'pincode' => 'nullable|string|max:10',
+                'country' => 'nullable|string|max:255',
+                
+                // Page 3 - Enquiry Details
+                'enquiry_type_id' => 'nullable|exists:enquiry_types,id',
+                'lead_source_id' => 'nullable|exists:lead_sources,id',
+                'lead_type_id' => 'nullable|exists:lead_types,id',
+                'lead_status_id' => 'nullable|exists:lead_statuses,id',
+                'segment_id' => 'nullable|exists:segments,id',
+                'sub_segment_id' => 'nullable|exists:sub_segments,id',
+                'vehicle_model_id' => 'nullable|exists:vehicle_models,id',
+                'quantity' => 'nullable|integer|min:1',
+                'variant_ids' => 'nullable|array',
+                'variant_ids.*' => 'exists:variants,id',
+                'fuel_type_ids' => 'nullable|array',
+                'fuel_type_ids.*' => 'exists:fuel_types,id',
+                'transmission_ids' => 'nullable|array',
+                'transmission_ids.*' => 'exists:transmissions,id',
+                'colour_ids' => 'nullable|array',
+                'colour_ids.*' => 'exists:colours,id',
+                
+                // Page 4 - Purchase Details
+                'purchase_type' => 'nullable|in:first_time_buy,exchange_buy,additional_buy,scrappage',
+                'exchange_vehicle_model' => 'nullable|string|max:255',
+                'exchange_fuel_type' => 'nullable|string|max:255',
+                'exchange_transmission' => 'nullable|string|max:255',
+                'exchange_manufacture_year' => 'nullable|integer|min:1900|max:' . (date('Y') + 1),
+                'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
+                'next_follow_up' => 'nullable|date',
+                
+                // Page 5 - Assignment
+                'company_id' => 'nullable|exists:companies,id',
+                'location_id' => 'nullable|exists:dealer_locations,id',
+                'assigned_to' => 'nullable|exists:users,id',
+                'additional_comments' => 'nullable|string',
+                'status' => 'required|in:active,inactive',
+            ]);
+            
+            DB::beginTransaction();
+            
+            // Extract multi-select IDs before updating lead
+            $variantIds = $validated['variant_ids'] ?? [];
+            $fuelTypeIds = $validated['fuel_type_ids'] ?? [];
+            $transmissionIds = $validated['transmission_ids'] ?? [];
+            $colourIds = $validated['colour_ids'] ?? [];
+            
+            unset($validated['variant_ids'], $validated['fuel_type_ids'], $validated['transmission_ids'], $validated['colour_ids']);
+
+            $lead->update($validated);
+            
+            // Sync multi-select relationships
+            $lead->variants()->sync($variantIds);
+            $lead->fuelTypes()->sync($fuelTypeIds);
+            $lead->transmissions()->sync($transmissionIds);
+            $lead->colours()->sync($colourIds);
+
+            // Log activity
+            $lead->activities()->create([
+                'activity_type' => 'lead_updated',
+                'title' => 'Lead Updated',
+                'description' => 'Lead was updated by ' . Auth::user()->name,
+                'activity_date' => now(),
+                'created_by' => Auth::id(),
+            ]);
+
+            DB::commit();
+
+            return redirect()->route('leads.show', $lead)
+                ->with('success', 'Lead updated successfully.');
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Error updating lead: ' . $e->getMessage());
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Unable to update lead. Please check your input and try again.');
+        }
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(Lead $lead)
+    {
+        try {
+            $lead->delete();
+
+            return redirect()->route('leads.index')
+                ->with('success', 'Lead deleted successfully.');
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Check if it's a foreign key constraint error
+            if ($e->getCode() == '23000') {
+                Log::error('Foreign key constraint error deleting lead: ' . $e->getMessage());
+                return redirect()->back()
+                    ->with('error', 'Cannot delete this lead because it has related records. Please remove related data first.');
+            }
+            
+            Log::error('Error deleting lead: ' . $e->getMessage());
+            return redirect()->back()
+                ->with('error', 'Unable to delete lead. Please try again later.');
+        } catch (Exception $e) {
+            Log::error('Error deleting lead: ' . $e->getMessage());
+            return redirect()->back()
+                ->with('error', 'Unable to delete lead. Please try again later.');
+        }
+    }
+
+    // ============================================
+    // AJAX Endpoints for Cascading Dropdowns
+    // ============================================
+
+    /**
+     * Get sub-segments by segment ID
+     */
+    public function getSubSegments($segmentId)
+    {
+        try {
+            $subSegments = SubSegment::where('segment_id', $segmentId)
+                ->where('status', 'active')
+                ->get(['id', 'subsegment_name as name']);
+            
+            return response()->json($subSegments);
+        } catch (Exception $e) {
+            Log::error('Error fetching sub-segments: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load sub-segments'], 500);
+        }
+    }
+
+    /**
+     * Get vehicle models by sub-segment ID
+     */
+    public function getVehicleModels($subSegmentId)
+    {
+        try {
+            // Find the sub-segment and get its parent segment_id
+            $subSegment = SubSegment::findOrFail($subSegmentId);
+            
+            // Query vehicle models by the parent segment_id
+            $vehicleModels = VehicleModel::where('segment_id', $subSegment->segment_id)
+                ->active()
+                ->get(['id', 'name']);
+            
+            return response()->json($vehicleModels);
+        } catch (Exception $e) {
+            Log::error('Error fetching vehicle models: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load vehicle models'], 500);
+        }
+    }
+
+    /**
+     * Get variants by vehicle model ID
+     */
+    public function getVariants($vehicleModelId)
+    {
+        try {
+            $variants = Variant::where('vehicle_model_id', $vehicleModelId)
+                ->active()
+                ->get(['id', 'name']);
+            
+            return response()->json($variants);
+        } catch (Exception $e) {
+            Log::error('Error fetching variants: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load variants'], 500);
+        }
+    }
+
+    /**
+     * Get fuel types based on selected variants
+     */
+    public function getFuelTypes(Request $request)
+    {
+        try {
+            $variantIds = $request->input('variant_ids', []);
+            
+            if (empty($variantIds)) {
+                return response()->json([]);
+            }
+
+            // Get unique fuel types from selected variants
+            $fuelTypes = FuelType::whereHas('variants', function($query) use ($variantIds) {
+                $query->whereIn('variants.id', $variantIds);
+            })->get(['id', 'name']);
+            
+            return response()->json($fuelTypes);
+        } catch (Exception $e) {
+            Log::error('Error fetching fuel types: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load fuel types'], 500);
+        }
+    }
+
+    /**
+     * Get transmissions based on selected variants
+     */
+    public function getTransmissions(Request $request)
+    {
+        try {
+            $variantIds = $request->input('variant_ids', []);
+            
+            if (empty($variantIds)) {
+                return response()->json([]);
+            }
+
+            // Get unique transmissions from selected variants
+            $transmissions = Transmission::whereHas('variants', function($query) use ($variantIds) {
+                $query->whereIn('variants.id', $variantIds);
+            })->get(['id', 'name']);
+            
+            return response()->json($transmissions);
+        } catch (Exception $e) {
+            Log::error('Error fetching transmissions: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load transmissions'], 500);
+        }
+    }
+
+    /**
+     * Get colours based on selected variants
+     */
+    public function getColours(Request $request)
+    {
+        try {
+            $variantIds = $request->input('variant_ids', []);
+            
+            if (empty($variantIds)) {
+                return response()->json([]);
+            }
+
+            // Get unique colours from selected variants through vehicle models
+            $colours = Colour::whereHas('vehicleModels.variants', function($query) use ($variantIds) {
+                $query->whereIn('variants.id', $variantIds);
+            })->get(['id', 'name']);
+            
+            return response()->json($colours);
+        } catch (Exception $e) {
+            Log::error('Error fetching colours: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load colours'], 500);
+        }
+    }
+
+    /**
+     * Get dealer locations by company ID
+     */
+    public function getLocationsByCompany($companyId)
+    {
+        try {
+            $locations = DealerLocation::where('company_id', $companyId)
+                ->get(['id', 'name', 'state']);
+            
+            return response()->json($locations);
+        } catch (Exception $e) {
+            Log::error('Error fetching locations: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load locations'], 500);
+        }
+    }
+
+    /**
+     * Get sales consultants by location ID
+     */
+    public function getSalesConsultants($locationId)
+    {
+        try {
+            $salesConsultants = User::whereJsonContains('dealer_location_id', (int)$locationId)
+                ->where('is_user', true)
+                ->where('employee_status', 'active')
+                ->get(['id', 'name', 'email']);
+            
+            return response()->json($salesConsultants);
+        } catch (Exception $e) {
+            Log::error('Error fetching sales consultants: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load sales consultants'], 500);
+        }
+    }
+
+    /**
+     * Get districts by state ID or name
+     */
+    public function getDistricts($stateIdentifier)
+    {
+        try {
+            // Try to find state by ID first, then by name
+            $state = \App\Models\State::where('id', $stateIdentifier)
+                ->orWhere('name', $stateIdentifier)
+                ->first();
+            
+            if (!$state) {
+                return response()->json([]);
+            }
+            
+            $districts = \App\Models\District::where('state_id', $state->id)
+                ->active()
+                ->orderBy('name')
+                ->get(['id', 'name']);
+            
+            return response()->json($districts);
+        } catch (Exception $e) {
+            Log::error('Error fetching districts: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load districts'], 500);
+        }
+    }
+
+    /**
+     * Get cities by district ID or name
+     */
+    public function getCities($districtIdentifier)
+    {
+        try {
+            // Try to find district by ID first, then by name
+            $district = \App\Models\District::where('id', $districtIdentifier)
+                ->orWhere('name', $districtIdentifier)
+                ->first();
+            
+            if (!$district) {
+                return response()->json([]);
+            }
+            
+            $cities = \App\Models\City::where('district_id', $district->id)
+                ->active()
+                ->orderBy('name')
+                ->get(['id', 'name']);
+            
+            return response()->json($cities);
+        } catch (Exception $e) {
+            Log::error('Error fetching cities: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load cities'], 500);
+        }
+    }
+}

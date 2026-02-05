@@ -61,41 +61,131 @@
             padding: 2rem 2.5rem; 
         }
         
-        /* Custom Select2 styling */
-        .select2-container--bootstrap-5 .select2-selection {
-            min-height: 56px !important;
-            border: 2px solid #e5e7eb !important;
-            border-radius: 12px !important;
-            background: #fafbfc !important;
+        
+        /* Modern Multi-Select Styling */
+        .multi-select-container {
+            position: relative;
+            min-height: 56px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            background: #fafbfc;
             transition: all 0.2s ease;
+            padding: 8px;
+            cursor: pointer;
+            z-index: 1;
         }
-        .select2-container--bootstrap-5 .select2-selection:focus-within {
-            border-color: #6366f1 !important;
-            background: white !important;
-            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1) !important;
+        .multi-select-container:focus-within,
+        .multi-select-container.active {
+            border-color: #6366f1;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
             transform: translateY(-1px);
+            z-index: 1000;
         }
-        .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice {
-            background-color: #6366f1 !important;
-            border: 1px solid #6366f1 !important;
-            border-radius: 8px !important;
-            color: white !important;
-            font-size: 0.875rem;
-            margin: 4px 6px 4px 0;
-            padding: 4px 8px;
-        }
-        .select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__choice__remove {
-            color: white !important;
-            margin-right: 6px;
-        }
-        .select2-container--bootstrap-5 .select2-selection--multiple .select2-search__field {
-            margin: 8px;
+        .selected-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 6px;
             min-height: 32px;
+            align-items: center;
         }
-        .select2-dropdown {
-            border: 2px solid #e5e7eb !important;
-            border-radius: 12px !important;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+        .tag-item {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            animation: tagAppear 0.2s ease;
+        }
+        .tag-remove {
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .tag-remove:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        .multi-select-placeholder {
+            color: #9ca3af;
+            font-size: 0.875rem;
+            padding: 8px;
+        }
+        .multi-select-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #6366f1;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            z-index: 9999;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+            margin: 0;
+        }
+        .multi-select-dropdown.show {
+            display: block !important;
+        }
+        .multi-select-option {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .multi-select-option:last-child {
+            border-bottom: none;
+        }
+        .multi-select-option:hover {
+            background: #f3f4f6;
+        }
+        .multi-select-option.selected {
+            background: #eff6ff;
+            color: #2563eb;
+            font-weight: 500;
+        }
+        .option-checkbox {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #d1d5db;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .option-checkbox.checked {
+            background: #6366f1;
+            border-color: #6366f1;
+            color: white;
+        }
+        @keyframes tagAppear {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        
+        /* Ensure form sections have proper spacing */
+        .form-section {
+            padding: 2rem 2.5rem;
+            position: relative;
+        }
+        .form-section .row {
+            margin-bottom: 1rem;
         }
     </style>
 @endsection
@@ -176,19 +266,53 @@
                             <div class="row g-4">
                                 <div class="col-12">
                                     <label class="form-label fw-medium mb-2">Available Fuel Types <span class="text-danger">*</span></label>
-                                    <select class="form-select select2 @error('fuel_type_ids') is-invalid @enderror" 
-                                            name="fuel_type_ids[]" 
-                                            multiple 
-                                            required 
-                                            data-placeholder="Select fuel types (depends on chosen vehicle model)"
-                                            id="fuel_type_select">
-                                        {{-- Options will be loaded via AJAX based on vehicle model --}}
+                                    
+                                    <div class="multi-select-container" data-target="fuel_type_ids" id="fuel_type_container">
+                                        <div class="selected-tags" id="fuel-tags"></div>
+                                        <div class="multi-select-placeholder" id="fuel-placeholder">Loading...</div>
+                                        <div class="multi-select-dropdown" id="fuel-dropdown">
+                                            <!-- Options will be loaded via AJAX based on vehicle model -->
+                                        </div>
+                                    </div>
+                                    <select name="fuel_type_ids[]" multiple style="display: none;" id="fuel_type_ids" required>
+                                        <!-- Options will be loaded via AJAX -->
                                     </select>
                                     <small class="text-muted mt-2">
                                         <i class="bx bx-info-circle me-1"></i>
                                         Fuel types are filtered based on the selected vehicle model
                                     </small>
                                     @error('fuel_type_ids')
+                                        <div class="invalid-feedback mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Transmission Configuration --}}
+                        <div class="form-section">
+                            <div class="section-title">
+                                <i class="bx bx-cog text-indigo-600"></i>
+                                Transmission Configuration
+                            </div>
+                            <div class="row g-4">
+                                <div class="col-12">
+                                    <label class="form-label fw-medium mb-2">Available Transmission <span class="text-danger">*</span></label>
+                                    
+                                    <div class="multi-select-container" data-target="transmission_ids" id="transmission_container">
+                                        <div class="selected-tags" id="transmission-tags"></div>
+                                        <div class="multi-select-placeholder" id="transmission-placeholder">Loading...</div>
+                                        <div class="multi-select-dropdown" id="transmission-dropdown">
+                                            <!-- Options will be loaded via AJAX based on vehicle model -->
+                                        </div>
+                                    </div>
+                                    <select name="transmission_ids[]" multiple style="display: none;" id="transmission_ids" required>
+                                        <!-- Options will be loaded via AJAX -->
+                                    </select>
+                                    <small class="text-muted mt-2">
+                                        <i class="bx bx-info-circle me-1"></i>
+                                        Transmissions are filtered based on the selected vehicle model
+                                    </small>
+                                    @error('transmission_ids')
                                         <div class="invalid-feedback mt-1">{{ $message }}</div>
                                     @enderror
                                 </div>
@@ -248,78 +372,334 @@
 @section('page-script')
 <script>
 $(function() {
-    // Initialize Select2 for fuel types
-    $('#fuel_type_select').select2({
-        theme: 'bootstrap-5',
-        width: '100%',
-        placeholder: function() {
-            return $(this).data('placeholder');
-        },
-        allowClear: true,
-        tags: false,
-        tokenSeparators: [',']
+    console.log('=== Initializing Variant Edit Form ===');
+    
+    // Multi-select functionality
+    function initMultiSelect(container, dropdown, tagsContainer, placeholder, hiddenSelect) {
+        // Toggle dropdown
+        container.on('click', function(e) {
+            e.stopPropagation();
+            
+            // Close other dropdowns first
+            $('.multi-select-dropdown').not(dropdown).removeClass('show').hide();
+            $('.multi-select-container').not(container).removeClass('active');
+            
+            // Toggle current dropdown
+            if (dropdown.hasClass('show')) {
+                dropdown.removeClass('show').hide();
+                container.removeClass('active');
+            } else {
+                dropdown.addClass('show').show();
+                container.addClass('active');
+            }
+        });
+        
+        // Close dropdowns on outside click
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest('.multi-select-container').length) {
+                $('.multi-select-dropdown').removeClass('show').hide();
+                $('.multi-select-container').removeClass('active');
+            }
+        });
+    }
+    
+    function addTag(value, text, tagsContainer, hiddenSelect) {
+        // Check if tag already exists
+        if (tagsContainer.find(`[data-value="${value}"]`).length > 0) {
+            return;
+        }
+        
+        const tag = $(`
+            <div class="tag-item" data-value="${value}">
+                <span>${text}</span>
+                <div class="tag-remove">
+                    <i class="bx bx-x" style="font-size: 12px;"></i>
+                </div>
+            </div>
+        `);
+        
+        tag.find('.tag-remove').on('click', function(e) {
+            e.stopPropagation();
+            removeTag(value, tagsContainer, hiddenSelect);
+            const container = tagsContainer.closest('.multi-select-container');
+            const option = container.find(`.multi-select-option[data-value="${value}"]`);
+            option.removeClass('selected');
+            option.find('.option-checkbox').removeClass('checked').html('');
+            updatePlaceholder(tagsContainer, tagsContainer.siblings('.multi-select-placeholder'));
+        });
+        
+        tagsContainer.append(tag);
+        hiddenSelect.find(`option[value="${value}"]`).prop('selected', true);
+        console.log('Added tag:', value, text);
+    }
+    
+    function removeTag(value, tagsContainer, hiddenSelect) {
+        tagsContainer.find(`[data-value="${value}"]`).remove();
+        hiddenSelect.find(`option[value="${value}"]`).prop('selected', false);
+        console.log('Removed tag:', value);
+    }
+    
+    function updatePlaceholder(tagsContainer, placeholder) {
+        if (tagsContainer.children().length > 0) {
+            placeholder.hide();
+        } else {
+            placeholder.show();
+        }
+    }
+    
+    // Load fuel types function
+    function loadFuelTypes(vehicleModelId) {
+        console.log('Loading fuel types for model:', vehicleModelId);
+        
+        const fuelContainer = $('#fuel_type_container');
+        const fuelDropdown = $('#fuel-dropdown');
+        const fuelTags = $('#fuel-tags');
+        const fuelPlaceholder = $('#fuel-placeholder');
+        const fuelHiddenSelect = $('#fuel_type_ids');
+        
+        if (!vehicleModelId) {
+            // Reset
+            fuelDropdown.empty();
+            fuelTags.empty();
+            fuelPlaceholder.text('Select vehicle model first').show();
+            fuelHiddenSelect.empty();
+            fuelContainer.removeClass('active');
+            return;
+        }
+        
+        // Show loading
+        fuelPlaceholder.text('Loading...').show();
+        fuelTags.empty();
+        fuelHiddenSelect.empty();
+        
+        // Build URL
+        const url = '{{ route("variants.get-fuel-types") }}?vehicle_model_id=' + vehicleModelId;
+        
+        // Get selected fuel type IDs from backend
+        @if(old('fuel_type_ids'))
+            var selectedFuelTypeIds = {!! json_encode(old('fuel_type_ids')) !!}.map(String);
+        @else 
+            var selectedFuelTypeIds = {!! json_encode($variant->fuelTypes->pluck('id')->toArray()) !!};
+        @endif
+        
+        // Make AJAX request
+        $.ajax({
+            url: url,
+            type: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            },
+            success: function(data) {
+                console.log('Fuel types response:', data);
+                
+                fuelDropdown.empty();
+                fuelHiddenSelect.empty();
+                
+                if (data.fuel_types && data.fuel_types.length > 0) {
+                    console.log('Found ' + data.fuel_types.length + ' fuel types');
+                    
+                    data.fuel_types.forEach(function(fuelType) {
+                        const isSelected = selectedFuelTypeIds.includes(fuelType.id) || selectedFuelTypeIds.includes(String(fuelType.id));
+                        
+                        // Add to dropdown
+                        const optionHtml = `
+                            <div class="multi-select-option ${isSelected ? 'selected' : ''}" data-value="${fuelType.id}">
+                                <div class="option-checkbox ${isSelected ? 'checked' : ''}">${isSelected ? '<i class="bx bx-check" style="font-size: 12px; color: white;"></i>' : ''}</div>
+                                <span>${fuelType.name}</span>
+                            </div>
+                        `;
+                        fuelDropdown.append(optionHtml);
+                        
+                        // Add to hidden select
+                        fuelHiddenSelect.append(`<option value="${fuelType.id}" ${isSelected ? 'selected' : ''}>${fuelType.name}</option>`);
+                        
+                        // Add tag if selected
+                        if (isSelected) {
+                            addTag(fuelType.id, fuelType.name, fuelTags, fuelHiddenSelect);
+                        }
+                    });
+                    
+                    // Bind click events to options
+                    fuelDropdown.find('.multi-select-option').on('click', function(e) {
+                        e.stopPropagation();
+                        const option = $(this);
+                        const value = option.data('value');
+                        const text = option.find('span').text();
+                        const checkbox = option.find('.option-checkbox');
+                        
+                        if (option.hasClass('selected')) {
+                            // Deselect
+                            option.removeClass('selected');
+                            checkbox.removeClass('checked').html('');
+                            removeTag(value, fuelTags, fuelHiddenSelect);
+                        } else {
+                            // Select
+                            option.addClass('selected');
+                            checkbox.addClass('checked').html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
+                            addTag(value, text, fuelTags, fuelHiddenSelect);
+                        }
+                        
+                        updatePlaceholder(fuelTags, fuelPlaceholder);
+                    });
+                    
+                    // Initialize multi-select for fuel types
+                    initMultiSelect(fuelContainer, fuelDropdown, fuelTags, fuelPlaceholder, fuelHiddenSelect);
+                    
+                    updatePlaceholder(fuelTags, fuelPlaceholder);
+                    if (fuelTags.children().length === 0) {
+                        fuelPlaceholder.text('Select fuel types').show();
+                    }
+                    console.log('Fuel types loaded successfully!');
+                } else {
+                    fuelPlaceholder.text('No fuel types available').show();
+                }
+            },
+            error: function(error) {
+                console.error('Error loading fuel types:', error);
+                fuelPlaceholder.text('Error loading fuel types').show();
+            }
+        });
+    }
+    
+    // Load transmissions function
+    function loadTransmissions(vehicleModelId) {
+        console.log('Loading transmissions for model:', vehicleModelId);
+        
+        const transmissionContainer = $('#transmission_container');
+        const transmissionDropdown = $('#transmission-dropdown');
+        const transmissionTags = $('#transmission-tags');
+        const transmissionPlaceholder = $('#transmission-placeholder');
+        const transmissionHiddenSelect = $('#transmission_ids');
+        
+        if (!vehicleModelId) {
+            // Reset
+            transmissionDropdown.empty();
+            transmissionTags.empty();
+            transmissionPlaceholder.text('Select vehicle model first').show();
+            transmissionHiddenSelect.empty();
+            transmissionContainer.removeClass('active');
+            return;
+        }
+        
+        // Show loading
+        transmissionPlaceholder.text('Loading...').show();
+        transmissionTags.empty();
+        transmissionHiddenSelect.empty();
+        
+        // Build URL
+        const url = '{{ route("variants.get-transmissions") }}?vehicle_model_id=' + vehicleModelId;
+        
+        // Get selected transmission IDs from backend
+        @if(old('transmission_ids'))
+            var selectedTransmissionIds = {!! json_encode(old('transmission_ids')) !!}.map(String);
+        @else 
+            var selectedTransmissionIds = {!! json_encode($variant->transmissions->pluck('id')->toArray()) !!};
+        @endif
+        
+        // Make AJAX request
+        $.ajax({
+            url: url,
+            type: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            },
+            success: function(data) {
+                console.log('Transmissions response:', data);
+                
+                transmissionDropdown.empty();
+                transmissionHiddenSelect.empty();
+                
+                if (data.transmissions && data.transmissions.length > 0) {
+                    console.log('Found ' + data.transmissions.length + ' transmissions');
+                    
+                    data.transmissions.forEach(function(transmission) {
+                        const isSelected = selectedTransmissionIds.includes(transmission.id) || selectedTransmissionIds.includes(String(transmission.id));
+                        
+                        // Add to dropdown
+                        const optionHtml = `
+                            <div class="multi-select-option ${isSelected ? 'selected' : ''}" data-value="${transmission.id}">
+                                <div class="option-checkbox ${isSelected ? 'checked' : ''}">${isSelected ? '<i class="bx bx-check" style="font-size: 12px; color: white;"></i>' : ''}</div>
+                                <span>${transmission.name}</span>
+                            </div>
+                        `;
+                        transmissionDropdown.append(optionHtml);
+                        
+                        // Add to hidden select
+                        transmissionHiddenSelect.append(`<option value="${transmission.id}" ${isSelected ? 'selected' : ''}>${transmission.name}</option>`);
+                        
+                        // Add tag if selected
+                        if (isSelected) {
+                            addTag(transmission.id, transmission.name, transmissionTags, transmissionHiddenSelect);
+                        }
+                    });
+                    
+                    // Bind click events to options
+                    transmissionDropdown.find('.multi-select-option').on('click', function(e) {
+                        e.stopPropagation();
+                        const option = $(this);
+                        const value = option.data('value');
+                        const text = option.find('span').text();
+                        const checkbox = option.find('.option-checkbox');
+                        
+                        if (option.hasClass('selected')) {
+                            // Deselect
+                            option.removeClass('selected');
+                            checkbox.removeClass('checked').html('');
+                            removeTag(value, transmissionTags, transmissionHiddenSelect);
+                        } else {
+                            // Select
+                            option.addClass('selected');
+                            checkbox.addClass('checked').html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
+                            addTag(value, text, transmissionTags, transmissionHiddenSelect);
+                        }
+                        
+                        updatePlaceholder(transmissionTags, transmissionPlaceholder);
+                    });
+                    
+                    // Initialize multi-select for transmissions
+                    initMultiSelect(transmissionContainer, transmissionDropdown, transmissionTags, transmissionPlaceholder, transmissionHiddenSelect);
+                    
+                    updatePlaceholder(transmissionTags, transmissionPlaceholder);
+                    if (transmissionTags.children().length === 0) {
+                        transmissionPlaceholder.text('Select transmissions').show();
+                    }
+                    console.log('Transmissions loaded successfully!');
+                } else {
+                    transmissionPlaceholder.text('No transmissions available').show();
+                }
+            },
+            error: function(error) {
+                console.error('Error loading transmissions:', error);
+                transmissionPlaceholder.text('Error loading transmissions').show();
+            }
+        });
+    }
+    
+    // Vehicle model change event
+    $('#vehicle_model_select').on('change', function() {
+        const vehicleModelId = $(this).val();
+        console.log('Vehicle model changed to:', vehicleModelId);
+        loadFuelTypes(vehicleModelId);
+        loadTransmissions(vehicleModelId);
     });
-
+    
     // Status toggle sync
     $('#statusSwitch').on('change', function() {
         $('#status').val(this.checked ? 'active' : 'inactive');
     });
-
-    // Handle vehicle model change to load fuel types
-    $('#vehicle_model_select').on('change', function() {
-        var vehicleModelId = $(this).val();
-        var fuelTypeSelect = $('#fuel_type_select');
-        
-        // Clear and disable fuel type select
-        fuelTypeSelect.empty().append('<option value="">Loading...</option>');
-        fuelTypeSelect.prop('disabled', true);
-        
-        if (vehicleModelId) {
-            $.ajax({
-                url: '{{ route("variants.get-fuel-types") }}',
-                type: 'GET',
-                data: { vehicle_model_id: vehicleModelId },
-                success: function(response) {
-                    fuelTypeSelect.empty();
-                    
-                    if (response.fuel_types && response.fuel_types.length > 0) {
-                        $.each(response.fuel_types, function(index, fuelType) {
-                            var isSelected = false;
-                            @if(old('fuel_type_ids'))
-                                var oldIds = {!! json_encode(old('fuel_type_ids')) !!};
-                                isSelected = oldIds.includes(fuelType.id.toString());
-                            @else 
-                                var selectedIds = {!! json_encode($variant->fuelTypes->pluck('id')->toArray()) !!};
-                                isSelected = selectedIds.includes(fuelType.id);
-                            @endif
-                            
-                            fuelTypeSelect.append('<option value="' + fuelType.id + '"' + 
-                                (isSelected ? ' selected' : '') + '>' + fuelType.name + '</option>');
-                        });
-                        fuelTypeSelect.prop('disabled', false);
-                    } else {
-                        fuelTypeSelect.append('<option value="">No fuel types available</option>');
-                    }
-                    
-                    // Refresh Select2
-                    fuelTypeSelect.trigger('change');
-                },
-                error: function() {
-                    fuelTypeSelect.empty().append('<option value="">Error loading fuel types</option>');
-                }
-            });
-        } else {
-            fuelTypeSelect.empty().append('<option value="">Select vehicle model first</option>');
-        }
-    });
-
+    
     // Form validation
     if (typeof FormValidation !== 'undefined') {
-        FormValidation.formValidation('#variantForm', {
+        FormValidation.formValidation(document.getElementById('variantForm'), {
             fields: {
                 name: { validators: { notEmpty: { message: 'Variant name is required' } } },
                 vehicle_model_id: { validators: { notEmpty: { message: 'Please select a vehicle model' } } },
-                'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } }
+                'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } },
+                'transmission_ids[]': { validators: { choice: { min: 1, message: 'Select at least one transmission' } } }
             },
             plugins: {
                 bootstrap5: new FormValidation.plugins.Bootstrap5(),
@@ -327,9 +707,15 @@ $(function() {
             }
         });
     }
-
-    // Load fuel types for current vehicle model on page load
-    $('#vehicle_model_select').trigger('change');
+    
+    // Load fuel types and transmissions for current vehicle model on page load
+    const initialVehicleModelId = $('#vehicle_model_select').val();
+    if (initialVehicleModelId) {
+        loadFuelTypes(initialVehicleModelId);
+        loadTransmissions(initialVehicleModelId);
+    }
+    
+    console.log('=== Variant Edit Form Initialization Complete ===');
 });
 </script>
 @endsection
