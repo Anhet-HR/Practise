@@ -42,6 +42,11 @@ class VehicleModel extends Model
     return $this->belongsToMany(Company::class, 'vehicle_model_company');
   }
 
+  public function colours()
+  {
+    return $this->belongsToMany(Colour::class, 'colour_vehicle_model');
+  }
+
   public function variants()
   {
     return $this->hasMany(Variant::class);

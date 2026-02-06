@@ -120,6 +120,7 @@
                         <th>Variant</th>
                         <th>Vehicle Model</th>
                         <th>Fuel Types</th>
+                        <th>Transmissions</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -147,6 +148,11 @@
                             <td>
                                 @foreach($variant->fuelTypes as $fuelType)
                                     <span class="badge bg-label-success fs-12px me-1 mb-1">{{ $fuelType->name }}</span>
+                                @endforeach
+                            </td>
+                            <td>
+                                @foreach($variant->transmissions as $transmission)
+                                    <span class="badge bg-label-info fs-12px me-1 mb-1">{{ $transmission->name }}</span>
                                 @endforeach
                             </td>
                             <td>
@@ -181,7 +187,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="text-center py-5">
+                            <td colspan="6" class="text-center py-5">
                                 <i class="bx bx-car bx-lg text-muted mb-3"></i>
                                 <div class="fw-semibold text-muted">No variants found</div>
                                 <small class="text-muted">Create your first variant to get started</small>

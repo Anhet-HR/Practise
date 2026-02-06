@@ -20,6 +20,11 @@ class Transmission extends Model
     return $this->hasMany(VehicleModel::class);
   }
 
+  public function variants()
+  {
+    return $this->belongsToMany(Variant::class, 'transmission_variant');
+  }
+
   public function scopeActive($query)
   {
     return $query->where('status', 'active');

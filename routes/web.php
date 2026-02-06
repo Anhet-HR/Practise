@@ -10,16 +10,25 @@ use App\Http\Controllers\Department\DepartmentController;
 use App\Http\Controllers\Designation\DesignationController;
 use App\Http\Controllers\Employee\EmployeeController;
 use App\Http\Controllers\FuelType\FuelTypeController;
+use App\Http\Controllers\Colour\ColourController;
 use App\Http\Controllers\layouts\Blank;
 use App\Http\Controllers\layouts\Container;
 use App\Http\Controllers\layouts\Fluid;
 use App\Http\Controllers\layouts\WithoutMenu;
 use App\Http\Controllers\layouts\WithoutNavbar;
+use App\Http\Controllers\Lead\LeadController;
 use App\Http\Controllers\Lead\EnquiryTypeController;
 use App\Http\Controllers\Lead\LeadSourceController;
 use App\Http\Controllers\Lead\LeadStatusController;
 use App\Http\Controllers\Lead\LeadTypeController;
 use App\Http\Controllers\Lead\StatusSourceController;
+use App\Http\Controllers\Lead\LeadAttachmentController;
+use App\Http\Controllers\Lead\LeadCallController;
+use App\Http\Controllers\Lead\LeadActivityController;
+use App\Http\Controllers\Lead\LeadNoteController;
+use App\Http\Controllers\Lead\LeadTaskController;
+use App\Http\Controllers\Lead\LeadReminderController;
+use App\Http\Controllers\Lead\LeadTagController;
 use App\Http\Controllers\pages\AccountSettingsAccount;
 use App\Http\Controllers\pages\AccountSettingsConnections;
 use App\Http\Controllers\pages\AccountSettingsNotifications;
@@ -216,6 +225,39 @@ Route::middleware(['auth'])->group(function () {
 
     });
 
+    // ========== COLOURS ==========
+    Route::prefix('colours')->name('colours.')->group(function () {
+
+        Route::get('/', [ColourController::class, 'index'])
+            ->name('index')
+            ->middleware('permission:colours:view');
+
+        Route::get('/create', [ColourController::class, 'create'])
+            ->name('create')
+            ->middleware('permission:colours:create');
+
+        Route::post('/', [ColourController::class, 'store'])
+            ->name('store')
+            ->middleware('permission:colours:create');
+
+        Route::get('/{colour}', [ColourController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:colours:view');
+
+        Route::get('/{colour}/edit', [ColourController::class, 'edit'])
+            ->name('edit')
+            ->middleware('permission:colours:edit');
+
+        Route::put('/{colour}', [ColourController::class, 'update'])
+            ->name('update')
+            ->middleware('permission:colours:edit');
+
+        Route::delete('/{colour}', [ColourController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:colours:delete');
+
+    });
+
     // ========== VEHICLE MODELS ==========
     Route::prefix('vehicle-models')->name('vehicle-models.')->group(function () {
 
@@ -257,9 +299,13 @@ Route::middleware(['auth'])->group(function () {
     // ========== VARIANTS ==========
     Route::prefix('variants')->name('variants.')->group(function () {
 
-        // AJAX route MUST come before {variant} parameter route
+        // AJAX routes MUST come before {variant} parameter route
         Route::get('/ajax/fuel-types', [VariantController::class, 'getFuelTypes'])
             ->name('get-fuel-types')
+            ->middleware('permission:variants:view');
+        
+        Route::get('/ajax/transmissions', [VariantController::class, 'getTransmissions'])
+            ->name('get-transmissions')
             ->middleware('permission:variants:view');
 
         Route::get('/', [VariantController::class, 'index'])
@@ -566,6 +612,73 @@ Route::middleware(['auth'])->group(function () {
         Route::get('by-multiple-companies', [EmployeeController::class, 'byMultipleCompanies'])
             ->name('byMultipleCompanies')->middleware('permission:employee:view');
 
+    });
+
+    // ========== LEAD MANAGEMENT ==========
+    Route::prefix('leads')->name('leads.')->group(function () {
+        // AJAX route for data fetching (must come before index)
+        Route::post('/data', [LeadController::class, 'getData'])->name('data')->middleware('permission:leads:view');
+        
+        // AJAX routes for cascading dropdowns (must come before {lead} parameter routes)
+        Route::get('/ajax/sub-segments/{segment}', [LeadController::class, 'getSubSegments'])->name('ajax.sub-segments')->middleware('permission:leads:view');
+        Route::get('/ajax/vehicle-models/{subSegment}', [LeadController::class, 'getVehicleModels'])->name('ajax.vehicle-models')->middleware('permission:leads:view');
+        Route::get('/ajax/variants/{vehicleModel}', [LeadController::class, 'getVariants'])->name('ajax.variants')->middleware('permission:leads:view');
+        Route::post('/ajax/fuel-types', [LeadController::class, 'getFuelTypes'])->name('ajax.fuel-types')->middleware('permission:leads:view');
+        Route::post('/ajax/transmissions', [LeadController::class, 'getTransmissions'])->name('ajax.transmissions')->middleware('permission:leads:view');
+        Route::post('/ajax/colours', [LeadController::class, 'getColours'])->name('ajax.colours')->middleware('permission:leads:view');
+        Route::get('/ajax/locations/{company}', [LeadController::class, 'getLocationsByCompany'])->name('ajax.locations')->middleware('permission:leads:view');
+        Route::get('/ajax/sales-consultants/{location}', [LeadController::class, 'getSalesConsultants'])->name('ajax.sales-consultants')->middleware('permission:leads:view');
+        Route::get('/ajax/districts/{state}', [LeadController::class, 'getDistricts'])->name('ajax.districts')->middleware('permission:leads:view');
+        Route::get('/ajax/cities/{district}', [LeadController::class, 'getCities'])->name('ajax.cities')->middleware('permission:leads:view');
+        
+        Route::get('/', [LeadController::class, 'index'])->name('index')->middleware('permission:leads:view');
+        Route::get('/create', [LeadController::class, 'create'])->name('create')->middleware('permission:leads:create');
+        Route::post('/', [LeadController::class, 'store'])->name('store')->middleware('permission:leads:create');
+        Route::get('/{lead}', [LeadController::class, 'show'])->name('show')->middleware('permission:leads:view');
+        Route::get('/{lead}/edit', [LeadController::class, 'edit'])->name('edit')->middleware('permission:leads:edit');
+        Route::put('/{lead}', [LeadController::class, 'update'])->name('update')->middleware('permission:leads:edit');
+        Route::delete('/{lead}', [LeadController::class, 'destroy'])->name('destroy')->middleware('permission:leads:delete');
+        
+        // Attachments
+        Route::post('/{lead}/attachments', [LeadAttachmentController::class, 'store'])->name('attachments.store');
+        Route::get('/attachments/{attachment}/download', [LeadAttachmentController::class, 'download'])->name('attachments.download');
+        Route::delete('/attachments/{attachment}', [LeadAttachmentController::class, 'destroy'])->name('attachments.destroy');
+        
+        // Calls
+        Route::get('/{lead}/calls', [LeadCallController::class, 'index'])->name('calls.index');
+        Route::post('/{lead}/calls', [LeadCallController::class, 'store'])->name('calls.store');
+        Route::put('/calls/{call}', [LeadCallController::class, 'update'])->name('calls.update');
+        Route::delete('/calls/{call}', [LeadCallController::class, 'destroy'])->name('calls.destroy');
+        
+        // Activities
+        Route::get('/{lead}/activities', [LeadActivityController::class, 'index'])->name('activities.index');
+        Route::post('/{lead}/activities', [LeadActivityController::class, 'store'])->name('activities.store');
+        Route::delete('/activities/{activity}', [LeadActivityController::class, 'destroy'])->name('activities.destroy');
+        
+        // Notes
+        Route::get('/{lead}/notes', [LeadNoteController::class, 'index'])->name('notes.index');
+        Route::post('/{lead}/notes', [LeadNoteController::class, 'store'])->name('notes.store');
+        Route::put('/notes/{note}', [LeadNoteController::class, 'update'])->name('notes.update');
+        Route::post('/notes/{note}/toggle-pin', [LeadNoteController::class, 'togglePin'])->name('notes.toggle-pin');
+        Route::delete('/notes/{note}', [LeadNoteController::class, 'destroy'])->name('notes.destroy');
+        
+        // Tasks
+        Route::get('/{lead}/tasks', [LeadTaskController::class, 'index'])->name('tasks.index');
+        Route::post('/{lead}/tasks', [LeadTaskController::class, 'store'])->name('tasks.store');
+        Route::put('/tasks/{task}', [LeadTaskController::class, 'update'])->name('tasks.update');
+        Route::post('/tasks/{task}/status', [LeadTaskController::class, 'updateStatus'])->name('tasks.update-status');
+        Route::delete('/tasks/{task}', [LeadTaskController::class, 'destroy'])->name('tasks.destroy');
+        
+        // Reminders
+        Route::get('/{lead}/reminders', [LeadReminderController::class, 'index'])->name('reminders.index');
+        Route::post('/{lead}/reminders', [LeadReminderController::class, 'store'])->name('reminders.store');
+        Route::put('/reminders/{reminder}', [LeadReminderController::class, 'update'])->name('reminders.update');
+        Route::delete('/reminders/{reminder}', [LeadReminderController::class, 'destroy'])->name('reminders.destroy');
+        
+        // Tags
+        Route::get('/{lead}/tags', [LeadTagController::class, 'index'])->name('tags.index');
+        Route::post('/{lead}/tags', [LeadTagController::class, 'store'])->name('tags.store');
+        Route::delete('/tags/{tag}', [LeadTagController::class, 'destroy'])->name('tags.destroy');
     });
 
 });

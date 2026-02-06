@@ -20,6 +20,9 @@ class RolesPermissionSeeder extends Seeder
             'roles:view', 'roles:create', 'roles:edit', 'roles:delete',
             'permissions:view', 'permissions:create', 'permissions:edit', 'permissions:delete',
             'users:view', 'users:create', 'users:edit', 'users:delete',
+            
+            // Lead Management Permissions
+            'leads:view', 'leads:create', 'leads:edit', 'leads:delete',
         ];
 
         /**
