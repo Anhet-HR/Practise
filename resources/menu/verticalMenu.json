@@ -18,9 +18,11 @@
         "colours",
         "vehicle-models",
         "variants",
-        "department",
+        "subsegment",
+        "makes",
+        "brand-models",
         "designation",
-        "subsegment"
+        "department"
       ],
       "submenu": [
         {
@@ -78,6 +80,18 @@
           "icon": "menu-icon icon-base bx bx-list-ul"
         },
         {
+          "url": "/makes",
+          "name": "Makes",
+          "slug": "makes",
+          "icon": "menu-icon icon-base bx bx-car"
+        },
+        {
+          "url": "/brand-models",
+          "name": "Brand Models",
+          "slug": "brand-models",
+          "icon": "menu-icon icon-base bx bx-list-check"
+        },
+        {
           "url": "/designation",
           "name": "Designation",
           "slug": "designation",
@@ -123,13 +137,13 @@
         },
         {
           "url": "/lead-statuses",
-          "name": "Lead Status",
+          "name": "Lead Stage",
           "slug": "lead-status",
           "icon": "menu-icon icon-base bx bx-check-circle"
         },
         {
           "url": "/status-sources",
-          "name": "Status Source",
+          "name": "Lead Response",
           "slug": "status-source",
           "icon": "menu-icon icon-base bx bx-list-check"
         },

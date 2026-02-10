@@ -1,17 +1,17 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Create Lead Status')
+@section('title', 'Create Lead Stage')
 
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
-    Create Lead Status
+    Create Lead Stage
 </h4>
 
 <div class="row">
     <div class="col-12">
         <div class="card">
             <div class="card-header d-flex justify-content-between">
-                <h5 class="mb-0">New Lead Status</h5>
+                <h5 class="mb-0">New Lead Stage</h5>
                 <a href="{{ route('lead-statuses.index') }}" class="btn btn-secondary">
                     Back to list
                 </a>
@@ -34,7 +34,7 @@
 
                     <div class="pt-3">
                         <button type="submit" class="btn btn-primary">
-                            Create Lead Status
+                            Create Lead Stage
                         </button>
                         <a href="{{ route('lead-statuses.index') }}" class="btn btn-secondary">
                             Cancel

@@ -1,17 +1,17 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Status Source')
+@section('title', 'Lead Response')
 
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
-  Status Source
+  Lead Response
 </h4>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between">
-        <h5 class="mb-0">Status Source List</h5>
+        <h5 class="mb-0">Lead Response List</h5>
         <a href="{{ route('status-sources.create') }}" class="btn btn-primary">
-            Add Status Source
+            Add Lead Response
         </a>
     </div>
 
@@ -20,7 +20,7 @@
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Status Source</th>
+                    <th>Response</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -30,7 +30,7 @@
                 <tr>
                     <td>{{ $row->id }}</td>
 
-                    <td>{{ $row->leadSource->campaign }}</td>
+                    <td>{{ $row->response }}</td>
 
                     <td>
                         @if($row->leadStatus->name === 'active')
@@ -41,6 +41,8 @@
                     </td>
 
                     <td>
+                        <a href="{{ route('status-sources.show', $row->id) }}"
+                           class="btn btn-sm btn-info">View</a>
                         <a href="{{ route('status-sources.edit', $row->id) }}"
                            class="btn btn-sm btn-warning">Edit</a>
 
@@ -64,7 +66,7 @@
     </div>
 
     <div class="card-footer">
-        <nav aria-label="Status Source pagination">
+        <nav aria-label="Lead Response pagination">
             <ul class="pagination justify-content-center mb-0" id="pagination"></ul>
         </nav>
         <div class="text-center mt-2">

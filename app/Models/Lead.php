@@ -36,10 +36,12 @@ class Lead extends Model
         
         // Page 4 - Purchase Details
         'purchase_type',
-        'exchange_vehicle_model',
-        'exchange_fuel_type',
-        'exchange_transmission',
+        'exchange_make_id',
+        'exchange_brand_model_id',
+        'exchange_fuel_type_id',
         'exchange_manufacture_year',
+        'exchange_kms',
+        'exchange_no_of_owners',
         'likely_purchase',
         'next_follow_up',
         
@@ -57,6 +59,7 @@ class Lead extends Model
     protected $casts = [
         'next_follow_up' => 'date',
         'exchange_manufacture_year' => 'integer',
+        'exchange_no_of_owners' => 'integer',
     ];
 
     // Relationships
@@ -134,6 +137,22 @@ class Lead extends Model
     public function colours()
     {
         return $this->belongsToMany(Colour::class, 'lead_colour');
+    }
+
+    // Exchange vehicle relationships
+    public function exchangeMake()
+    {
+        return $this->belongsTo(Make::class, 'exchange_make_id');
+    }
+
+    public function exchangeBrandModel()
+    {
+        return $this->belongsTo(BrandModel::class, 'exchange_brand_model_id');
+    }
+
+    public function exchangeFuelType()
+    {
+        return $this->belongsTo(FuelType::class, 'exchange_fuel_type_id');
     }
 
     // Existing relationships

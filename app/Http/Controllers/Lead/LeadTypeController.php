@@ -19,7 +19,8 @@ class LeadTypeController extends Controller
 
     public function store(Request $request) {
         $validated = $request->validate([
-            'name' => 'required|max:100|unique:lead_types,name'
+            'name' => 'required|max:100|unique:lead_types,name',
+            'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days'
         ]);
         LeadType::create($validated);
         return redirect()->route('lead-types.index')->with('success','Lead Type created');
@@ -31,7 +32,8 @@ class LeadTypeController extends Controller
 
     public function update(Request $request, LeadType $leadType) {
         $validated = $request->validate([
-            'name' => 'required|max:100|unique:lead_types,name,'.$leadType->id
+            'name' => 'required|max:100|unique:lead_types,name,'.$leadType->id,
+            'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days'
         ]);
         $leadType->update($validated);
         return redirect()->route('lead-types.index')->with('success','Lead Type updated');

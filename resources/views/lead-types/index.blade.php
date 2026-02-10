@@ -21,6 +21,7 @@
                 <tr>
                     <th>ID</th>
                     <th>Lead Type Name</th>
+                    <th>Likely Purchase</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -30,6 +31,21 @@
                     <td>{{ $leadType->id }}</td>
                     <td>{{ $leadType->name }}</td>
                     <td>
+                        @if($leadType->likely_purchase)
+                            @if($leadType->likely_purchase == 'under_15_days')
+                                Under 15 Days
+                            @elseif($leadType->likely_purchase == '15_to_45_days')
+                                15 to 45 Days
+                            @elseif($leadType->likely_purchase == 'above_45_days')
+                                Above 45 Days
+                            @else
+                                {{ $leadType->likely_purchase }}
+                            @endif
+                        @else
+                            <span class="text-muted">-</span>
+                        @endif
+                    </td>
+                    <td>
                         <a href="{{ route('lead-types.edit', $leadType->id) }}" class="btn btn-sm btn-warning">Edit</a>
                         <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ $leadType->id }})">
                             Delete
@@ -38,7 +54,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="3" class="text-center">No Lead Types found.</td>
+                    <td colspan="4" class="text-center">No Lead Types found.</td>
                 </tr>
                 @endforelse
             </tbody>
