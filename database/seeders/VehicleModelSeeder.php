@@ -10,6 +10,7 @@ use App\Models\Transmission;
 use App\Models\FuelType;
 use App\Models\DealerLocation;
 use App\Models\Company;
+use App\Models\Colour;
 
 class VehicleModelSeeder extends Seeder
 {
@@ -22,11 +23,12 @@ class VehicleModelSeeder extends Seeder
         $segments = Segment::all();
         $transmissions = Transmission::all();
         $fuelTypes = FuelType::all();
+        $colours = Colour::all();
         $dealerLocations = DealerLocation::all();
         $companies = Company::all();
 
-        if ($segments->isEmpty() || $transmissions->isEmpty() || $fuelTypes->isEmpty() || 
-            $dealerLocations->isEmpty() || $companies->isEmpty()) {
+        if ($segments->isEmpty() || $transmissions->isEmpty() || $fuelTypes->isEmpty() ||
+            $dealerLocations->isEmpty() || $companies->isEmpty() || $colours->isEmpty()) {
             $this->command->error('Required entities not found. Please run other seeders first.');
             return;
         }
@@ -60,38 +62,63 @@ class VehicleModelSeeder extends Seeder
         ];
 
         foreach ($vehicleModels as $modelData) {
-            // Create the vehicle model
+            // Pick one transmission, fuel type, dealer location and company for required FK columns
+            $selectedTransmission = $transmissions->random();
+            $selectedDealerLocation = $dealerLocations->random();
+            $selectedCompany = $companies->random();
+
+            // Ensure EV gets Electric fuel type when available
+            if ($modelData['name'] === 'XUV400') {
+                $electricFuel = $fuelTypes->firstWhere('name', 'Electric');
+                $selectedFuelType = $electricFuel ?: $fuelTypes->random();
+            } else {
+                $nonElectricFuels = $fuelTypes->where('name', '!=', 'Electric');
+                $selectedFuelType = $nonElectricFuels->isNotEmpty()
+                    ? $nonElectricFuels->random()
+                    : $fuelTypes->random();
+            }
+
+            // Create/update the vehicle model including all non-nullable columns
             $model = VehicleModel::updateOrCreate(
-                ['name' => $modelData['name']],
+                [
+                    'name' => $modelData['name'],
+                    'company_id' => $selectedCompany->id,
+                ],
                 [
                     'segment_id' => $modelData['segment_id'],
-                    'status' => $modelData['status']
+                    'transmission_id' => $selectedTransmission->id,
+                    'fuel_type_id' => $selectedFuelType->id,
+                    'dealer_location_id' => $selectedDealerLocation->id,
+                    'company_id' => $selectedCompany->id,
+                    'status' => $modelData['status'],
                 ]
             );
 
-            // Attach transmissions (random 1-2)
-            $selectedTransmissions = $transmissions->random(rand(1, min(2, $transmissions->count())));
-            $model->transmissions()->sync($selectedTransmissions->pluck('id'));
+            // Attach **multiple options** for this model so it can be reused across variants/leads
 
-            // Attach fuel types (random 1-2, EVs get specific fuel types)
-            if ($modelData['name'] === 'XUV400') {
-                // Electric vehicle
-                $selectedFuelTypes = $fuelTypes->where('name', 'Electric')->pluck('id');
-                if ($selectedFuelTypes->isEmpty()) {
-                    $selectedFuelTypes = $fuelTypes->random(1)->pluck('id');
-                }
+            // 1) Transmissions – give every model all available transmissions
+            $model->transmissions()->sync($transmissions->pluck('id'));
+
+            // 2) Fuel types – EV models only get Electric, others get all non‑Electric fuels
+            if ($modelData['name'] === 'XUV400' && isset($electricFuel) && $electricFuel) {
+                $model->fuelTypes()->sync([$electricFuel->id]);
             } else {
-                $selectedFuelTypes = $fuelTypes->random(rand(1, min(2, $fuelTypes->count())))->pluck('id');
+                $allowedFuelTypes = $fuelTypes->where('name', '!=', 'Electric');
+                $model->fuelTypes()->sync(
+                    ($allowedFuelTypes->isNotEmpty() ? $allowedFuelTypes : $fuelTypes)->pluck('id')
+                );
             }
-            $model->fuelTypes()->sync($selectedFuelTypes);
 
-            // Attach dealer locations (random 2-4)
-            $selectedLocations = $dealerLocations->random(rand(2, min(4, $dealerLocations->count())));
-            $model->dealerLocations()->sync($selectedLocations->pluck('id'));
+            // 3) Colours – keep 2‑4 colours per model
+            $selectedColours = $colours->random(
+                min(max(2, 1), min(4, $colours->count()))
+            );
+            $model->colours()->sync($selectedColours->pluck('id'));
 
-            // Attach companies (random 1-2)
-            $selectedCompanies = $companies->random(rand(1, min(2, $companies->count())));
-            $model->companies()->sync($selectedCompanies->pluck('id'));
+            // 4) Companies / Dealer locations – link model to all dealers of its company
+            //    (handy for filtering by location later)
+            $model->companies()->syncWithoutDetaching([$selectedCompany->id]);
+            $model->dealerLocations()->sync($dealerLocations->pluck('id'));
 
             $this->command->info("Created vehicle model: {$model->name}");
         }

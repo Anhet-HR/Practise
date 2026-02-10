@@ -14,8 +14,8 @@ class TransmissionSeeder extends Seeder
     public function run(): void
     {
       $transmissions = [
-        ['name' => 'Manual'],
-        ['name' => 'Automatic'],
+        ['name' => 'Manual',    'status' => 'active'],
+        ['name' => 'Automatic', 'status' => 'active'],
       ];
 
       foreach ($transmissions as $transmission) {

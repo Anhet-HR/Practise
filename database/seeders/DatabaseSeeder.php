@@ -28,12 +28,15 @@ class DatabaseSeeder extends Seeder
     $this->call([
       LocationSeeder::class,
       SegmentSeeder::class,
+      ColourSeeder::class,
       TransmissionSeeder::class,
       FuelTypeSeeder::class,
       CompanySeeder::class,
       DealerLocationSeeder::class,
       VehicleModelSeeder::class,
       VariantSeeder::class,
+      LeadMasterSeeder::class,
+      StatusSourceSeeder::class,
       RolesPermissionSeeder::class,
     ]);
 

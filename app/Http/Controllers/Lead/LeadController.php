@@ -24,6 +24,7 @@ use App\Models\State;
 use App\Models\District;
 use App\Models\City;
 use App\Models\User;
+use App\Models\StatusSource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +105,7 @@ class LeadController extends Controller
             $states = State::active()->orderBy('name')->get();
             $makes = Make::where('status', 'active')->orderBy('name')->get();
             $fuelTypes = FuelType::active()->orderBy('name')->get();
+            $statusSources = StatusSource::with('leadStatus')->get();
 
             // Occupation types (static array)
             $occupationTypes = [
@@ -118,6 +120,8 @@ class LeadController extends Controller
                 'Other'
             ];
 
+            $statusSources = StatusSource::with('leadStatus')->get();
+
             return view('lead.create', compact(
                 'enquiryTypes',
                 'leadTypes',
@@ -130,7 +134,8 @@ class LeadController extends Controller
                 'occupationTypes',
                 'states',
                 'makes',
-                'fuelTypes'
+                'fuelTypes',
+                'statusSources'
             ));
         } catch (Exception $e) {
             Log::error('Error loading lead create form: ' . $e->getMessage());
@@ -189,6 +194,7 @@ class LeadController extends Controller
                 'exchange_kms' => 'nullable|string|max:255',
                 'exchange_no_of_owners' => 'nullable|integer|min:0',
                 'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
+                'lead_response_id' => 'nullable|exists:status_sources,id',
                 'next_follow_up' => 'nullable|date',
 
                 // Page 5 - Assignment
@@ -263,6 +269,8 @@ class LeadController extends Controller
                 'company',
                 'attachments.uploader',
                 'calls.creator',
+                'calls.responseMaster.leadStatus',
+                'calls.likelyLeadType',
                 'activities.creator',
                 'notes.creator',
                 'tasks.assignedUser',
@@ -293,6 +301,7 @@ class LeadController extends Controller
             $states = State::active()->orderBy('name')->get();
             $makes = Make::where('status', 'active')->orderBy('name')->get();
             $fuelTypes = FuelType::active()->orderBy('name')->get();
+            $statusSources = StatusSource::with('leadStatus')->get();
 
             // Load sub-segments if segment is selected
             $subSegments = $lead->segment_id ? SubSegment::where('segment_id', $lead->segment_id)->get() : collect();
@@ -342,7 +351,8 @@ class LeadController extends Controller
                 'occupationTypes',
                 'states',
                 'makes',
-                'fuelTypes'
+                'fuelTypes',
+                'statusSources'
             ));
         } catch (Exception $e) {
             Log::error('Error loading lead edit form: ' . $e->getMessage());
@@ -401,6 +411,7 @@ class LeadController extends Controller
                 'exchange_kms' => 'nullable|string|max:255',
                 'exchange_no_of_owners' => 'nullable|integer|min:0',
                 'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
+                'lead_response_id' => 'nullable|exists:status_sources,id',
                 'next_follow_up' => 'nullable|date',
 
                 // Page 5 - Assignment
@@ -478,6 +489,8 @@ class LeadController extends Controller
                 ->with('error', 'Unable to delete lead. Please try again later.');
         }
     }
+
+    // (Quick assign handler removed; assignment is done via Edit page under permissions)
 
     // ============================================
     // AJAX Endpoints for Cascading Dropdowns

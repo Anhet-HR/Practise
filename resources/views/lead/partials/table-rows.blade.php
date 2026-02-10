@@ -1,7 +1,22 @@
 @forelse($leads as $lead)
     <tr>
         <td>{{ $lead->id }}</td>
-        <td>{{ $lead->leadType->name ?? '-' }}</td>
+        <td>
+            @if($lead->leadType)
+                @php
+                    $typeName = strtolower($lead->leadType->name);
+                    $badgeClass = match($typeName) {
+                        'hot' => 'badge bg-label-danger',
+                        'warm' => 'badge bg-label-warning',
+                        'cold' => 'badge bg-label-info',
+                        default => 'badge bg-label-secondary'
+                    };
+                @endphp
+                <span class="{{ $badgeClass }}">{{ $lead->leadType->name }}</span>
+            @else
+                -
+            @endif
+        </td>
         <td>{{ $lead->leadSource->campaign ?? '-' }}</td>
         <td>
             @if($lead->leadStatus)
@@ -31,7 +46,8 @@
             @if($lead->status == 'active')
                 <span class="badge bg-success">Active</span>
             @else
-                <span class="badge bg-secondary">Inactive</span>
+                {{-- Treat inactive leads as Draft so they can be reused and submitted later --}}
+                <span class="badge bg-warning text-dark">Draft</span>
             @endif
         </td>
         <td>
@@ -48,6 +64,9 @@
                     @can('leads:edit')
                     <a class="dropdown-item" href="{{ route('leads.edit', $lead->id) }}">
                         <i class='bx bx-edit me-1'></i> Edit
+                    </a>
+                    <a class="dropdown-item" href="{{ route('leads.edit', $lead->id) }}#assignment">
+                        <i class='bx bx-user-check me-1'></i> Assign to Sales Person
                     </a>
                     @endcan
                     @can('leads:delete')
