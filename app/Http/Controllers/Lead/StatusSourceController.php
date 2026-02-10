@@ -2,7 +2,6 @@
 namespace App\Http\Controllers\Lead;
 
 use App\Http\Controllers\Controller;
-use App\Models\LeadSource;
 use App\Models\LeadStatus;
 use App\Models\StatusSource;
 use Illuminate\Http\Request;
@@ -11,42 +10,44 @@ class StatusSourceController extends Controller
 {
     public function index()
     {
-        $data = StatusSource::with(['leadSource', 'leadStatus'])->get();
+        $data = StatusSource::with(['leadStatus'])->get();
         return view('status-source.index', compact('data'));
     }
 
     public function create()
     {
-        $leadSources  = LeadSource::all();
         $leadStatuses = LeadStatus::all();
-        return view('status-source.create', compact('leadSources', 'leadStatuses'));
+        return view('status-source.create', compact('leadStatuses'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'lead_source_id' => 'required|exists:lead_sources,id',
+            'response' => 'required|string|max:255',
             'lead_status_id' => 'required|exists:lead_statuses,id',
         ]);
         StatusSource::create($validated);
-        return redirect()->route('status-sources.index')->with('success', 'Status Source created');
+        return redirect()->route('status-sources.index')->with('success', 'Lead Response created');
+    }
+
+    public function show(StatusSource $statusSource)
+    {
+        $statusSource->load('leadStatus');
+        return view('status-source.show', compact('statusSource'));
     }
 
     public function destroy(StatusSource $statusSource)
     {
         $statusSource->delete();
-        return back()->with('success', 'Status Source deleted');
+        return back()->with('success', 'Lead Response deleted');
     }
 
     public function edit(StatusSource $statusSource)
     {
-        
-        $leadSources  = LeadSource::all();
         $leadStatuses = LeadStatus::all();
 
         return view('status-source.edit', compact(
             'statusSource',
-            'leadSources',
             'leadStatuses'
         ));
 
@@ -55,7 +56,7 @@ class StatusSourceController extends Controller
     public function update(Request $request, StatusSource $statusSource)
     {
         $validated = $request->validate([
-            'lead_source_id' => 'required|exists:lead_sources,id',
+            'response' => 'required|string|max:255',
             'lead_status_id' => 'required|exists:lead_statuses,id',
         ]);
 
@@ -63,7 +64,7 @@ class StatusSourceController extends Controller
 
         return redirect()
             ->route('status-sources.index')
-            ->with('success', 'Status Source updated');
+            ->with('success', 'Lead Response updated');
     }
 
 }

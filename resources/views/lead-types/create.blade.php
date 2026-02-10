@@ -30,6 +30,20 @@
                         @enderror
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label" for="likely_purchase">Likely Purchase</label>
+                        <select class="form-select @error('likely_purchase') is-invalid @enderror" 
+                                id="likely_purchase" name="likely_purchase">
+                            <option value="">Select Likely Purchase</option>
+                            <option value="under_15_days" {{ old('likely_purchase') == 'under_15_days' ? 'selected' : '' }}>Under 15 Days</option>
+                            <option value="15_to_45_days" {{ old('likely_purchase') == '15_to_45_days' ? 'selected' : '' }}>15 to 45 Days</option>
+                            <option value="above_45_days" {{ old('likely_purchase') == 'above_45_days' ? 'selected' : '' }}>Above 45 Days</option>
+                        </select>
+                        @error('likely_purchase')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <div class="pt-3">
                         <button type="submit" class="btn btn-primary">
                             Create Lead Type

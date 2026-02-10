@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
       DealerLocationSeeder::class,
       VehicleModelSeeder::class,
       VariantSeeder::class,
+      RolesPermissionSeeder::class,
     ]);
 
   }

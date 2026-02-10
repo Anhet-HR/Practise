@@ -7,13 +7,14 @@ use App\Models\Variant;
 use App\Models\VehicleModel;
 use App\Models\FuelType;
 use App\Models\Transmission;
+use App\Models\Colour;
 use Illuminate\Http\Request;
 
 class VariantController extends Controller
 {
     public function index(Request $request)
     {
-        $variants = Variant::with(['vehicleModel', 'fuelTypes', 'transmissions'])
+        $variants = Variant::with(['vehicleModel', 'fuelTypes', 'transmissions', 'colours'])
             ->when($request->name, fn($q) => $q->where('name', 'like', '%'.$request->name.'%'))
             ->when($request->vehicle_model_id, fn($q) => $q->where('vehicle_model_id', $request->vehicle_model_id))
             ->when($request->status, fn($q) => $q->where('status', $request->status))
@@ -42,6 +43,8 @@ class VariantController extends Controller
             'fuel_type_ids.*' => 'exists:fuel_types,id',
             'transmission_ids' => 'required|array|min:1',
             'transmission_ids.*' => 'exists:transmissions,id',
+            'colour_ids' => 'nullable|array',
+            'colour_ids.*' => 'exists:colours,id',
             'status' => 'required|in:active,inactive',
         ]);
 
@@ -49,13 +52,13 @@ class VariantController extends Controller
         $vehicleModel = VehicleModel::with(['fuelTypes', 'transmissions'])->find($validated['vehicle_model_id']);
         $availableFuelTypeIds = $vehicleModel->fuelTypes->pluck('id')->toArray();
         $availableTransmissionIds = $vehicleModel->transmissions->pluck('id')->toArray();
-        
+
         foreach ($validated['fuel_type_ids'] as $fuelTypeId) {
             if (!in_array($fuelTypeId, $availableFuelTypeIds)) {
                 return back()->withErrors(['fuel_type_ids' => 'Selected fuel types must belong to the chosen vehicle model.']);
             }
         }
-        
+
         foreach ($validated['transmission_ids'] as $transmissionId) {
             if (!in_array($transmissionId, $availableTransmissionIds)) {
                 return back()->withErrors(['transmission_ids' => 'Selected transmissions must belong to the chosen vehicle model.']);
@@ -71,20 +74,24 @@ class VariantController extends Controller
         $variant->fuelTypes()->attach($validated['fuel_type_ids']);
         $variant->transmissions()->attach($validated['transmission_ids']);
 
+        if (isset($validated['colour_ids']) && !empty($validated['colour_ids'])) {
+            $variant->colours()->attach($validated['colour_ids']);
+        }
+
         return redirect()->route('variants.index')
             ->with('success', 'Variant created successfully.');
     }
 
     public function show(Variant $variant)
     {
-        $variant->load(['vehicleModel', 'fuelTypes', 'transmissions']);
+        $variant->load(['vehicleModel', 'fuelTypes', 'transmissions', 'colours']);
         return view('variants.show', compact('variant'));
     }
 
     public function edit(Variant $variant)
     {
         $vehicleModels = VehicleModel::with(['fuelTypes', 'transmissions'])->active()->get();
-        $variant->load(['vehicleModel', 'fuelTypes', 'transmissions']);
+        $variant->load(['vehicleModel', 'fuelTypes', 'transmissions', 'colours']);
         return view('variants.edit', compact('variant', 'vehicleModels'));
     }
 
@@ -97,6 +104,8 @@ class VariantController extends Controller
             'fuel_type_ids.*' => 'exists:fuel_types,id',
             'transmission_ids' => 'required|array|min:1',
             'transmission_ids.*' => 'exists:transmissions,id',
+            'colour_ids' => 'nullable|array',
+            'colour_ids.*' => 'exists:colours,id',
             'status' => 'required|in:active,inactive',
         ]);
 
@@ -104,13 +113,13 @@ class VariantController extends Controller
         $vehicleModel = VehicleModel::with(['fuelTypes', 'transmissions'])->find($validated['vehicle_model_id']);
         $availableFuelTypeIds = $vehicleModel->fuelTypes->pluck('id')->toArray();
         $availableTransmissionIds = $vehicleModel->transmissions->pluck('id')->toArray();
-        
+
         foreach ($validated['fuel_type_ids'] as $fuelTypeId) {
             if (!in_array($fuelTypeId, $availableFuelTypeIds)) {
                 return back()->withErrors(['fuel_type_ids' => 'Selected fuel types must belong to the chosen vehicle model.']);
             }
         }
-        
+
         foreach ($validated['transmission_ids'] as $transmissionId) {
             if (!in_array($transmissionId, $availableTransmissionIds)) {
                 return back()->withErrors(['transmission_ids' => 'Selected transmissions must belong to the chosen vehicle model.']);
@@ -126,6 +135,12 @@ class VariantController extends Controller
         $variant->fuelTypes()->sync($validated['fuel_type_ids']);
         $variant->transmissions()->sync($validated['transmission_ids']);
 
+        if (isset($validated['colour_ids']) && !empty($validated['colour_ids'])) {
+            $variant->colours()->sync($validated['colour_ids']);
+        } else {
+            $variant->colours()->sync([]);
+        }
+
         return redirect()->route('variants.index')
             ->with('success', 'Variant updated successfully.');
     }
@@ -134,6 +149,7 @@ class VariantController extends Controller
     {
         $variant->fuelTypes()->detach();
         $variant->transmissions()->detach();
+        $variant->colours()->detach();
         $variant->delete();
 
         return redirect()->route('variants.index')
@@ -144,7 +160,7 @@ class VariantController extends Controller
     public function getFuelTypes(Request $request)
     {
         $vehicleModel = VehicleModel::with('fuelTypes')->find($request->vehicle_model_id);
-        
+
         if (!$vehicleModel) {
             return response()->json([
                 'success' => false,
@@ -170,7 +186,7 @@ class VariantController extends Controller
     public function getTransmissions(Request $request)
     {
         $vehicleModel = VehicleModel::with('transmissions')->find($request->vehicle_model_id);
-        
+
         if (!$vehicleModel) {
             return response()->json([
                 'success' => false,
@@ -189,6 +205,32 @@ class VariantController extends Controller
             }),
             'model_name' => $vehicleModel->name,
             'message' => 'Transmissions loaded successfully'
+        ]);
+    }
+
+    // AJAX method to get colours based on vehicle model (like fuel & transmission)
+    public function getColours(Request $request)
+    {
+        $vehicleModel = VehicleModel::with('colours')->find($request->vehicle_model_id);
+
+        if (!$vehicleModel) {
+            return response()->json([
+                'success' => false,
+                'colours' => [],
+                'message' => 'Vehicle model not found'
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'colours' => $vehicleModel->colours->map(function($colour) {
+                return [
+                    'id' => $colour->id,
+                    'name' => $colour->name
+                ];
+            }),
+            'model_name' => $vehicleModel->name,
+            'message' => 'Colours loaded successfully'
         ]);
     }
 }

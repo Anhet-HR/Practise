@@ -22,7 +22,7 @@ class LeadStatusController extends Controller
             'name' => 'required|in:active,closed'
         ]);
         LeadStatus::create($validated);
-        return redirect()->route('lead-statuses.index')->with('success','Lead Status created');
+        return redirect()->route('lead-statuses.index')->with('success','Lead Stage created');
     }
 
     public function edit(LeadStatus $leadStatus) {
@@ -34,12 +34,12 @@ class LeadStatusController extends Controller
             'name' => 'required|in:active,closed'
         ]);
         $leadStatus->update($validated);
-        return redirect()->route('lead-statuses.index')->with('success','Lead Status updated');
+        return redirect()->route('lead-statuses.index')->with('success','Lead Stage updated');
     }
 
     public function destroy(LeadStatus $leadStatus) {
         $leadStatus->delete();
-        return back()->with('success','Lead Status deleted');
+        return back()->with('success','Lead Stage deleted');
     }
 }
 

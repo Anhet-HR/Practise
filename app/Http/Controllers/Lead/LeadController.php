@@ -16,12 +16,18 @@ use App\Models\FuelType;
 use App\Models\Transmission;
 use App\Models\Colour;
 use App\Models\Company;
+use App\Models\Make;
+use App\Models\BrandModel;
 use App\Models\Location;
 use App\Models\DealerLocation;
+use App\Models\State;
+use App\Models\District;
+use App\Models\City;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Exception;
 
@@ -51,20 +57,20 @@ class LeadController extends Controller
     {
         try {
             $query = Lead::with(['leadType', 'leadSource', 'leadStatus', 'creator', 'location', 'company']);
-            
+
             // Apply filters
             if ($request->filled('lead_type_id')) {
                 $query->where('lead_type_id', $request->lead_type_id);
             }
-            
+
             if ($request->filled('lead_source_id')) {
                 $query->where('lead_source_id', $request->lead_source_id);
             }
-            
+
             if ($request->filled('lead_status_id')) {
                 $query->where('lead_status_id', $request->lead_status_id);
             }
-            
+
             $leads = $query->orderBy('created_at', 'desc')->paginate(25);
 
             return response()->json([
@@ -95,8 +101,10 @@ class LeadController extends Controller
             $companies = Company::active()->get();
             $customerLocations = Location::where('type', 'customer')->get();
             $dealerLocations = DealerLocation::all();
-            $states = \App\Models\State::active()->orderBy('name')->get();
-            
+            $states = State::active()->orderBy('name')->get();
+            $makes = Make::where('status', 'active')->orderBy('name')->get();
+            $fuelTypes = FuelType::active()->orderBy('name')->get();
+
             // Occupation types (static array)
             $occupationTypes = [
                 'Salaried - Private',
@@ -120,7 +128,9 @@ class LeadController extends Controller
                 'customerLocations',
                 'dealerLocations',
                 'occupationTypes',
-                'states'
+                'states',
+                'makes',
+                'fuelTypes'
             ));
         } catch (Exception $e) {
             Log::error('Error loading lead create form: ' . $e->getMessage());
@@ -140,7 +150,7 @@ class LeadController extends Controller
                 'last_name' => 'required|string|max:255',
                 'mobile_no' => 'required|string|max:20',
                 'email' => 'nullable|email|max:255',
-                
+
                 // Page 2 - Additional Details
                 'gender' => 'nullable|in:male,female,other',
                 'age_group' => 'nullable|in:under_30,30_to_40,above_40',
@@ -151,7 +161,7 @@ class LeadController extends Controller
                 'state' => 'nullable|string|max:255',
                 'pincode' => 'nullable|string|max:10',
                 'country' => 'nullable|string|max:255',
-                
+
                 // Page 3 - Enquiry Details
                 'enquiry_type_id' => 'nullable|exists:enquiry_types,id',
                 'lead_source_id' => 'nullable|exists:lead_sources,id',
@@ -169,16 +179,18 @@ class LeadController extends Controller
                 'transmission_ids.*' => 'exists:transmissions,id',
                 'colour_ids' => 'nullable|array',
                 'colour_ids.*' => 'exists:colours,id',
-                
+
                 // Page 4 - Purchase Details
                 'purchase_type' => 'nullable|in:first_time_buy,exchange_buy,additional_buy,scrappage',
-                'exchange_vehicle_model' => 'nullable|string|max:255',
-                'exchange_fuel_type' => 'nullable|string|max:255',
-                'exchange_transmission' => 'nullable|string|max:255',
+                'exchange_make_id' => 'nullable|exists:makes,id',
+                'exchange_brand_model_id' => 'nullable|exists:brand_models,id',
+                'exchange_fuel_type_id' => 'nullable|exists:fuel_types,id',
                 'exchange_manufacture_year' => 'nullable|integer|min:1900|max:' . (date('Y') + 1),
+                'exchange_kms' => 'nullable|string|max:255',
+                'exchange_no_of_owners' => 'nullable|integer|min:0',
                 'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
                 'next_follow_up' => 'nullable|date',
-                
+
                 // Page 5 - Assignment
                 'company_id' => 'nullable|exists:companies,id',
                 'location_id' => 'nullable|exists:dealer_locations,id',
@@ -196,11 +208,11 @@ class LeadController extends Controller
             $fuelTypeIds = $validated['fuel_type_ids'] ?? [];
             $transmissionIds = $validated['transmission_ids'] ?? [];
             $colourIds = $validated['colour_ids'] ?? [];
-            
+
             unset($validated['variant_ids'], $validated['fuel_type_ids'], $validated['transmission_ids'], $validated['colour_ids']);
 
             $lead = Lead::create($validated);
-            
+
             // Sync multi-select relationships
             if (!empty($variantIds)) {
                 $lead->variants()->sync($variantIds);
@@ -278,23 +290,26 @@ class LeadController extends Controller
             $leadStatuses = LeadStatus::all();
             $segments = Segment::active()->get();
             $companies = Company::active()->get();
-            
+            $states = State::active()->orderBy('name')->get();
+            $makes = Make::where('status', 'active')->orderBy('name')->get();
+            $fuelTypes = FuelType::active()->orderBy('name')->get();
+
             // Load sub-segments if segment is selected
             $subSegments = $lead->segment_id ? SubSegment::where('segment_id', $lead->segment_id)->get() : collect();
-            
+
             // Load vehicle models if sub-segment is selected
             $vehicleModels = $lead->sub_segment_id ? VehicleModel::where('segment_id', $lead->segment_id)->active()->get() : collect();
-            
+
             // Load variants if vehicle model is selected
             $variants = $lead->vehicle_model_id ? Variant::where('vehicle_model_id', $lead->vehicle_model_id)->active()->get() : collect();
-            
+
             // Load locations if company is selected
             $locations = $lead->company_id ? DealerLocation::where('company_id', $lead->company_id)->get() : collect();
 
-            
+
             // Load sales consultants if location is selected
             $salesConsultants = $lead->location_id ? User::whereJsonContains('dealer_location_id', $lead->location_id)->get() : collect();
-            
+
             // Occupation types (static array)
             $occupationTypes = [
                 'Salaried - Private',
@@ -307,7 +322,7 @@ class LeadController extends Controller
                 'Homemaker',
                 'Other'
             ];
-            
+
             // Load existing multi-select values
             $lead->load(['variants', 'fuelTypes', 'transmissions', 'colours']);
 
@@ -324,7 +339,10 @@ class LeadController extends Controller
                 'companies',
                 'locations',
                 'salesConsultants',
-                'occupationTypes'
+                'occupationTypes',
+                'states',
+                'makes',
+                'fuelTypes'
             ));
         } catch (Exception $e) {
             Log::error('Error loading lead edit form: ' . $e->getMessage());
@@ -344,7 +362,7 @@ class LeadController extends Controller
                 'last_name' => 'required|string|max:255',
                 'mobile_no' => 'required|string|max:20',
                 'email' => 'nullable|email|max:255',
-                
+
                 // Page 2 - Additional Details
                 'gender' => 'nullable|in:male,female,other',
                 'age_group' => 'nullable|in:under_30,30_to_40,above_40',
@@ -355,7 +373,7 @@ class LeadController extends Controller
                 'state' => 'nullable|string|max:255',
                 'pincode' => 'nullable|string|max:10',
                 'country' => 'nullable|string|max:255',
-                
+
                 // Page 3 - Enquiry Details
                 'enquiry_type_id' => 'nullable|exists:enquiry_types,id',
                 'lead_source_id' => 'nullable|exists:lead_sources,id',
@@ -373,16 +391,18 @@ class LeadController extends Controller
                 'transmission_ids.*' => 'exists:transmissions,id',
                 'colour_ids' => 'nullable|array',
                 'colour_ids.*' => 'exists:colours,id',
-                
+
                 // Page 4 - Purchase Details
                 'purchase_type' => 'nullable|in:first_time_buy,exchange_buy,additional_buy,scrappage',
-                'exchange_vehicle_model' => 'nullable|string|max:255',
-                'exchange_fuel_type' => 'nullable|string|max:255',
-                'exchange_transmission' => 'nullable|string|max:255',
+                'exchange_make_id' => 'nullable|exists:makes,id',
+                'exchange_brand_model_id' => 'nullable|exists:brand_models,id',
+                'exchange_fuel_type_id' => 'nullable|exists:fuel_types,id',
                 'exchange_manufacture_year' => 'nullable|integer|min:1900|max:' . (date('Y') + 1),
+                'exchange_kms' => 'nullable|string|max:255',
+                'exchange_no_of_owners' => 'nullable|integer|min:0',
                 'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
                 'next_follow_up' => 'nullable|date',
-                
+
                 // Page 5 - Assignment
                 'company_id' => 'nullable|exists:companies,id',
                 'location_id' => 'nullable|exists:dealer_locations,id',
@@ -390,19 +410,19 @@ class LeadController extends Controller
                 'additional_comments' => 'nullable|string',
                 'status' => 'required|in:active,inactive',
             ]);
-            
+
             DB::beginTransaction();
-            
+
             // Extract multi-select IDs before updating lead
             $variantIds = $validated['variant_ids'] ?? [];
             $fuelTypeIds = $validated['fuel_type_ids'] ?? [];
             $transmissionIds = $validated['transmission_ids'] ?? [];
             $colourIds = $validated['colour_ids'] ?? [];
-            
+
             unset($validated['variant_ids'], $validated['fuel_type_ids'], $validated['transmission_ids'], $validated['colour_ids']);
 
             $lead->update($validated);
-            
+
             // Sync multi-select relationships
             $lead->variants()->sync($variantIds);
             $lead->fuelTypes()->sync($fuelTypeIds);
@@ -448,7 +468,7 @@ class LeadController extends Controller
                 return redirect()->back()
                     ->with('error', 'Cannot delete this lead because it has related records. Please remove related data first.');
             }
-            
+
             Log::error('Error deleting lead: ' . $e->getMessage());
             return redirect()->back()
                 ->with('error', 'Unable to delete lead. Please try again later.');
@@ -472,7 +492,7 @@ class LeadController extends Controller
             $subSegments = SubSegment::where('segment_id', $segmentId)
                 ->where('status', 'active')
                 ->get(['id', 'subsegment_name as name']);
-            
+
             return response()->json($subSegments);
         } catch (Exception $e) {
             Log::error('Error fetching sub-segments: ' . $e->getMessage());
@@ -488,12 +508,12 @@ class LeadController extends Controller
         try {
             // Find the sub-segment and get its parent segment_id
             $subSegment = SubSegment::findOrFail($subSegmentId);
-            
+
             // Query vehicle models by the parent segment_id
             $vehicleModels = VehicleModel::where('segment_id', $subSegment->segment_id)
                 ->active()
                 ->get(['id', 'name']);
-            
+
             return response()->json($vehicleModels);
         } catch (Exception $e) {
             Log::error('Error fetching vehicle models: ' . $e->getMessage());
@@ -510,7 +530,7 @@ class LeadController extends Controller
             $variants = Variant::where('vehicle_model_id', $vehicleModelId)
                 ->active()
                 ->get(['id', 'name']);
-            
+
             return response()->json($variants);
         } catch (Exception $e) {
             Log::error('Error fetching variants: ' . $e->getMessage());
@@ -525,7 +545,7 @@ class LeadController extends Controller
     {
         try {
             $variantIds = $request->input('variant_ids', []);
-            
+
             if (empty($variantIds)) {
                 return response()->json([]);
             }
@@ -534,7 +554,7 @@ class LeadController extends Controller
             $fuelTypes = FuelType::whereHas('variants', function($query) use ($variantIds) {
                 $query->whereIn('variants.id', $variantIds);
             })->get(['id', 'name']);
-            
+
             return response()->json($fuelTypes);
         } catch (Exception $e) {
             Log::error('Error fetching fuel types: ' . $e->getMessage());
@@ -549,7 +569,7 @@ class LeadController extends Controller
     {
         try {
             $variantIds = $request->input('variant_ids', []);
-            
+
             if (empty($variantIds)) {
                 return response()->json([]);
             }
@@ -558,7 +578,7 @@ class LeadController extends Controller
             $transmissions = Transmission::whereHas('variants', function($query) use ($variantIds) {
                 $query->whereIn('variants.id', $variantIds);
             })->get(['id', 'name']);
-            
+
             return response()->json($transmissions);
         } catch (Exception $e) {
             Log::error('Error fetching transmissions: ' . $e->getMessage());
@@ -573,7 +593,7 @@ class LeadController extends Controller
     {
         try {
             $variantIds = $request->input('variant_ids', []);
-            
+
             if (empty($variantIds)) {
                 return response()->json([]);
             }
@@ -582,7 +602,7 @@ class LeadController extends Controller
             $colours = Colour::whereHas('vehicleModels.variants', function($query) use ($variantIds) {
                 $query->whereIn('variants.id', $variantIds);
             })->get(['id', 'name']);
-            
+
             return response()->json($colours);
         } catch (Exception $e) {
             Log::error('Error fetching colours: ' . $e->getMessage());
@@ -598,7 +618,7 @@ class LeadController extends Controller
         try {
             $locations = DealerLocation::where('company_id', $companyId)
                 ->get(['id', 'name', 'state']);
-            
+
             return response()->json($locations);
         } catch (Exception $e) {
             Log::error('Error fetching locations: ' . $e->getMessage());
@@ -616,7 +636,7 @@ class LeadController extends Controller
                 ->where('is_user', true)
                 ->where('employee_status', 'active')
                 ->get(['id', 'name', 'email']);
-            
+
             return response()->json($salesConsultants);
         } catch (Exception $e) {
             Log::error('Error fetching sales consultants: ' . $e->getMessage());
@@ -631,19 +651,19 @@ class LeadController extends Controller
     {
         try {
             // Try to find state by ID first, then by name
-            $state = \App\Models\State::where('id', $stateIdentifier)
+            $state = State::where('id', $stateIdentifier)
                 ->orWhere('name', $stateIdentifier)
                 ->first();
-            
+
             if (!$state) {
                 return response()->json([]);
             }
-            
-            $districts = \App\Models\District::where('state_id', $state->id)
+
+            $districts = District::where('state_id', $state->id)
                 ->active()
                 ->orderBy('name')
                 ->get(['id', 'name']);
-            
+
             return response()->json($districts);
         } catch (Exception $e) {
             Log::error('Error fetching districts: ' . $e->getMessage());
@@ -658,23 +678,173 @@ class LeadController extends Controller
     {
         try {
             // Try to find district by ID first, then by name
-            $district = \App\Models\District::where('id', $districtIdentifier)
+            $district = District::where('id', $districtIdentifier)
                 ->orWhere('name', $districtIdentifier)
                 ->first();
-            
+
             if (!$district) {
                 return response()->json([]);
             }
-            
-            $cities = \App\Models\City::where('district_id', $district->id)
+
+            $cities = City::where('district_id', $district->id)
                 ->active()
                 ->orderBy('name')
                 ->get(['id', 'name']);
-            
+
             return response()->json($cities);
         } catch (Exception $e) {
             Log::error('Error fetching cities: ' . $e->getMessage());
             return response()->json(['error' => 'Unable to load cities'], 500);
+        }
+    }
+
+    /**
+     * Get lead sources filtered by enquiry type
+     */
+    public function getLeadSourcesByEnquiryType($enquiryTypeId)
+    {
+        try {
+            $leadSources = LeadSource::where('enquiry_type_id', $enquiryTypeId)
+                ->orderBy('campaign')
+                ->get(['id', 'campaign']);
+
+            return response()->json([
+                'success' => true,
+                'lead_sources' => $leadSources,
+            ]);
+        } catch (Exception $e) {
+            Log::error('Error fetching lead sources by enquiry type: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'lead_sources' => [],
+                'message' => 'Unable to load lead sources',
+            ], 500);
+        }
+    }
+
+    /**
+     * Get brand models by make ID
+     */
+    public function getBrandModelsByMake($makeId)
+    {
+        try {
+            $brandModels = BrandModel::where('make_id', $makeId)
+                ->where('status', 'active')
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
+            return response()->json([
+                'success' => true,
+                'brand_models' => $brandModels,
+            ]);
+        } catch (Exception $e) {
+            Log::error('Error fetching brand models by make: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'brand_models' => [],
+                'message' => 'Unable to load brand models',
+            ], 500);
+        }
+    }
+
+    /**
+     * Get location details by pincode
+     */
+    public function getLocationByPincode($pincode)
+    {
+        try {
+            // Remove any non-numeric characters
+            $pincode = preg_replace('/[^0-9]/', '', $pincode);
+
+            if (strlen($pincode) != 6) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid pincode. Please enter a 6-digit pincode.',
+                ]);
+            }
+
+            // Try to fetch from external API (India Post API or similar)
+            // For now, we'll use a simple approach - you can enhance this with actual API
+            $locationData = $this->fetchLocationFromAPI($pincode);
+
+            if ($locationData && isset($locationData['state'])) {
+                // Find matching state, district, and city in our database
+                $state = State::where('name', 'LIKE', '%' . $locationData['state'] . '%')
+                    ->orWhere('name', 'LIKE', '%' . $locationData['stateName'] . '%')
+                    ->first();
+
+                if ($state) {
+                    $district = null;
+                    $city = null;
+
+                    if (isset($locationData['district'])) {
+                        $district = District::where('state_id', $state->id)
+                            ->where('name', 'LIKE', '%' . $locationData['district'] . '%')
+                            ->first();
+                    }
+
+                    if ($district && isset($locationData['city'])) {
+                        $city = City::where('district_id', $district->id)
+                            ->where('name', 'LIKE', '%' . $locationData['city'] . '%')
+                            ->first();
+                    }
+
+                    return response()->json([
+                        'success' => true,
+                        'state' => $state ? ['id' => $state->id, 'name' => $state->name] : null,
+                        'district' => $district ? ['id' => $district->id, 'name' => $district->name] : null,
+                        'city' => $city ? ['id' => $city->id, 'name' => $city->name] : null,
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Location not found for this pincode. Please select manually.',
+            ]);
+        } catch (Exception $e) {
+            Log::error('Error fetching location by pincode: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to fetch location. Please select manually.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Fetch location data from external API
+     * Uses India Post API (api.postalpincode.in) - Free and reliable
+     */
+    private function fetchLocationFromAPI($pincode)
+    {
+        try {
+            // Use India Post API - Free public API
+            $response = Http::timeout(5)->get("https://api.postalpincode.in/pincode/{$pincode}");
+
+            if ($response->status() === 200) {
+                $data = $response->json();
+
+                if (is_array($data) && isset($data[0]) && isset($data[0]['Status']) &&
+                    $data[0]['Status'] === 'Success' &&
+                    isset($data[0]['PostOffice']) && is_array($data[0]['PostOffice']) &&
+                    count($data[0]['PostOffice']) > 0) {
+
+                    // Get the first post office (usually the main one)
+                    $postOffice = $data[0]['PostOffice'][0];
+
+                    return [
+                        'state' => $postOffice['State'] ?? null,
+                        'district' => $postOffice['District'] ?? null,
+                        'city' => $postOffice['Name'] ?? null,
+                        'stateName' => $postOffice['State'] ?? null,
+                    ];
+                }
+            }
+
+            return null;
+        } catch (Exception $e) {
+            Log::error('Error fetching from pincode API: ' . $e->getMessage());
+            return null;
         }
     }
 }

@@ -14,9 +14,4 @@ class LeadSource extends Model
         return $this->belongsTo(EnquiryType::class);
     }
 
-    public function statusSources()
-    {
-        return $this->hasMany(StatusSource::class);
-    }
-
 }

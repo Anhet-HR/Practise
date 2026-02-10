@@ -40,7 +40,7 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">First Name <span class="text-danger">*</span></label>
-                                <input type="text" name="first_name" class="form-control @error('first_name') is-invalid @enderror" 
+                                <input type="text" name="first_name" class="form-control @error('first_name') is-invalid @enderror"
                                        value="{{ old('first_name') }}" placeholder="Enter first name" required>
                                 @error('first_name')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -49,7 +49,7 @@
 
                             <div class="col-md-6">
                                 <label class="form-label">Last Name <span class="text-danger">*</span></label>
-                                <input type="text" name="last_name" class="form-control @error('last_name') is-invalid @enderror" 
+                                <input type="text" name="last_name" class="form-control @error('last_name') is-invalid @enderror"
                                        value="{{ old('last_name') }}" placeholder="Enter last name" required>
                                 @error('last_name')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -58,7 +58,7 @@
 
                             <div class="col-md-6">
                                 <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
-                                <input type="text" name="mobile_no" class="form-control @error('mobile_no') is-invalid @enderror" 
+                                <input type="text" name="mobile_no" class="form-control @error('mobile_no') is-invalid @enderror"
                                        value="{{ old('mobile_no') }}" placeholder="Enter mobile number" required>
                                 @error('mobile_no')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -67,7 +67,7 @@
 
                             <div class="col-md-6">
                                 <label class="form-label">Email</label>
-                                <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" 
+                                <input type="email" name="email" class="form-control @error('email') is-invalid @enderror"
                                        value="{{ old('email') }}" placeholder="Enter email address">
                                 @error('email')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -170,8 +170,9 @@
 
                             <div class="col-md-4">
                                 <label class="form-label">Pincode</label>
-                                <input type="text" name="pincode" class="form-control @error('pincode') is-invalid @enderror" 
-                                       value="{{ old('pincode') }}" placeholder="Enter pincode">
+                                <input type="text" name="pincode" id="pincode" class="form-control @error('pincode') is-invalid @enderror"
+                                       value="{{ old('pincode') }}" placeholder="Enter pincode" maxlength="6">
+                                <small class="text-muted">Enter 6-digit pincode to auto-fill location</small>
                                 @error('pincode')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
@@ -179,7 +180,7 @@
 
                             <div class="col-md-4">
                                 <label class="form-label">Country</label>
-                                <input type="text" name="country" class="form-control @error('country') is-invalid @enderror" 
+                                <input type="text" name="country" class="form-control @error('country') is-invalid @enderror"
                                        value="{{ old('country', 'India') }}" placeholder="Enter country">
                                 @error('country')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -194,7 +195,7 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label">Enquiry Type</label>
-                                <select name="enquiry_type_id" class="form-select @error('enquiry_type_id') is-invalid @enderror">
+                                <select name="enquiry_type_id" id="enquiry_type_id" class="form-select @error('enquiry_type_id') is-invalid @enderror">
                                     <option value="">Select Enquiry Type</option>
                                     @foreach($enquiryTypes as $type)
                                         <option value="{{ $type->id }}" {{ old('enquiry_type_id') == $type->id ? 'selected' : '' }}>
@@ -209,36 +210,17 @@
 
                             <div class="col-md-4">
                                 <label class="form-label">Lead Source</label>
-                                <select name="lead_source_id" class="form-select @error('lead_source_id') is-invalid @enderror">
-                                    <option value="">Select Source</option>
-                                    @foreach($leadSources as $source)
-                                        <option value="{{ $source->id }}" {{ old('lead_source_id') == $source->id ? 'selected' : '' }}>
-                                            {{ $source->campaign }}
-                                        </option>
-                                    @endforeach
+                                <select name="lead_source_id" id="lead_source_id" class="form-select @error('lead_source_id') is-invalid @enderror" disabled>
+                                    <option value="">Select Enquiry Type first</option>
                                 </select>
+                                <small class="text-muted">Please select an Enquiry Type first</small>
                                 @error('lead_source_id')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label">Lead Type</label>
-                                <select name="lead_type_id" class="form-select @error('lead_type_id') is-invalid @enderror">
-                                    <option value="">Select Type</option>
-                                    @foreach($leadTypes as $type)
-                                        <option value="{{ $type->id }}" {{ old('lead_type_id') == $type->id ? 'selected' : '' }}>
-                                            {{ $type->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('lead_type_id')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label">Lead Status</label>
+                                <label class="form-label">Lead Stage</label>
                                 <select name="lead_status_id" class="form-select @error('lead_status_id') is-invalid @enderror">
                                     <option value="">Select Status</option>
                                     @foreach($leadStatuses as $status)
@@ -289,7 +271,7 @@
 
                             <div class="col-md-4">
                                 <label class="form-label">Quantity</label>
-                                <input type="number" name="quantity" class="form-control @error('quantity') is-invalid @enderror" 
+                                <input type="number" name="quantity" class="form-control @error('quantity') is-invalid @enderror"
                                        value="{{ old('quantity', 1) }}" min="1" placeholder="Enter quantity">
                                 @error('quantity')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -360,37 +342,68 @@
                                         <h6 class="mb-3">Exchange Vehicle Details</h6>
                                         <div class="row g-3">
                                             <div class="col-md-6">
-                                                <label class="form-label">Vehicle Model</label>
-                                                <input type="text" name="exchange_vehicle_model" class="form-control @error('exchange_vehicle_model') is-invalid @enderror" 
-                                                       value="{{ old('exchange_vehicle_model') }}" placeholder="Enter vehicle model">
-                                                @error('exchange_vehicle_model')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-
-                                            <div class="col-md-6">
-                                                <label class="form-label">Fuel Type</label>
-                                                <input type="text" name="exchange_fuel_type" class="form-control @error('exchange_fuel_type') is-invalid @enderror" 
-                                                       value="{{ old('exchange_fuel_type') }}" placeholder="Enter fuel type">
-                                                @error('exchange_fuel_type')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-
-                                            <div class="col-md-6">
-                                                <label class="form-label">Transmission</label>
-                                                <input type="text" name="exchange_transmission" class="form-control @error('exchange_transmission') is-invalid @enderror" 
-                                                       value="{{ old('exchange_transmission') }}" placeholder="Enter transmission">
-                                                @error('exchange_transmission')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-
-                                            <div class="col-md-6">
-                                                <label class="form-label">Manufacture Year</label>
-                                                <input type="number" name="exchange_manufacture_year" class="form-control @error('exchange_manufacture_year') is-invalid @enderror" 
+                                                <label class="form-label">Year Model</label>
+                                                <input type="number" name="exchange_manufacture_year" class="form-control @error('exchange_manufacture_year') is-invalid @enderror"
                                                        value="{{ old('exchange_manufacture_year') }}" min="1900" max="{{ date('Y') + 1 }}" placeholder="Enter year">
                                                 @error('exchange_manufacture_year')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">Make</label>
+                                                <select name="exchange_make_id" id="exchange_make_id" class="form-select @error('exchange_make_id') is-invalid @enderror">
+                                                    <option value="">Select Make</option>
+                                                    @foreach($makes as $make)
+                                                        <option value="{{ $make->id }}" {{ old('exchange_make_id') == $make->id ? 'selected' : '' }}>
+                                                            {{ $make->name }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                                @error('exchange_make_id')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">Model</label>
+                                                <select name="exchange_brand_model_id" id="exchange_brand_model_id" class="form-select @error('exchange_brand_model_id') is-invalid @enderror">
+                                                    <option value="">Select Make first</option>
+                                                </select>
+                                                @error('exchange_brand_model_id')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">Fuel</label>
+                                                <select name="exchange_fuel_type_id" class="form-select @error('exchange_fuel_type_id') is-invalid @enderror">
+                                                    <option value="">Select Fuel Type</option>
+                                                    @foreach($fuelTypes as $fuelType)
+                                                        <option value="{{ $fuelType->id }}" {{ old('exchange_fuel_type_id') == $fuelType->id ? 'selected' : '' }}>
+                                                            {{ $fuelType->name }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                                @error('exchange_fuel_type_id')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">KMs</label>
+                                                <input type="text" name="exchange_kms" class="form-control @error('exchange_kms') is-invalid @enderror"
+                                                       value="{{ old('exchange_kms') }}" placeholder="Enter KMs">
+                                                @error('exchange_kms')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">No of Owner</label>
+                                                <input type="number" name="exchange_no_of_owners" class="form-control @error('exchange_no_of_owners') is-invalid @enderror"
+                                                       value="{{ old('exchange_no_of_owners') }}" min="0" placeholder="Enter number of owners">
+                                                @error('exchange_no_of_owners')
                                                     <div class="invalid-feedback">{{ $message }}</div>
                                                 @enderror
                                             </div>
@@ -401,20 +414,34 @@
 
                             <div class="col-md-6">
                                 <label class="form-label">Likely Purchase</label>
-                                <select name="likely_purchase" class="form-select @error('likely_purchase') is-invalid @enderror">
-                                    <option value="">Select Timeline</option>
-                                    <option value="under_15_days" {{ old('likely_purchase') == 'under_15_days' ? 'selected' : '' }}>Under 15 Days</option>
-                                    <option value="15_to_45_days" {{ old('likely_purchase') == '15_to_45_days' ? 'selected' : '' }}>15 to 45 Days</option>
-                                    <option value="above_45_days" {{ old('likely_purchase') == 'above_45_days' ? 'selected' : '' }}>Above 45 Days</option>
+                                <select name="lead_type_id" class="form-select @error('lead_type_id') is-invalid @enderror">
+                                    <option value="">Select Likely Purchase</option>
+                                    @foreach($leadTypes as $type)
+                                        <option value="{{ $type->id }}" {{ old('lead_type_id') == $type->id ? 'selected' : '' }}>
+                                            @if($type->likely_purchase)
+                                                @if($type->likely_purchase == 'under_15_days')
+                                                    Under 15 Days
+                                                @elseif($type->likely_purchase == '15_to_45_days')
+                                                    15 to 45 Days
+                                                @elseif($type->likely_purchase == 'above_45_days')
+                                                    Above 45 Days
+                                                @else
+                                                    {{ $type->likely_purchase }}
+                                                @endif
+                                            @else
+                                                {{ $type->name }}
+                                            @endif
+                                        </option>
+                                    @endforeach
                                 </select>
-                                @error('likely_purchase')
+                                @error('lead_type_id')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="col-md-6">
                                 <label class="form-label">Next Follow-up Date</label>
-                                <input type="date" name="next_follow_up" class="form-control @error('next_follow_up') is-invalid @enderror" 
+                                <input type="date" name="next_follow_up" class="form-control @error('next_follow_up') is-invalid @enderror"
                                        value="{{ old('next_follow_up') }}">
                                 @error('next_follow_up')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -475,7 +502,7 @@
 
                             <div class="col-md-12">
                                 <label class="form-label">Additional Comments</label>
-                                <textarea name="additional_comments" class="form-control @error('additional_comments') is-invalid @enderror" 
+                                <textarea name="additional_comments" class="form-control @error('additional_comments') is-invalid @enderror"
                                           rows="4" placeholder="Enter any additional comments">{{ old('additional_comments') }}</textarea>
                                 @error('additional_comments')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -555,7 +582,7 @@ $(document).ready(function() {
             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
         }
     });
-    
+
     let currentPage = 1;
     const totalPages = 5;
 
@@ -609,14 +636,14 @@ $(document).ready(function() {
     function showPage(page) {
         // Hide all pages
         $('.wizard-page').hide();
-        
+
         // Show current page
         $('#page' + page).show();
-        
+
         // Update progress bar
         const progress = (page / totalPages) * 100;
         $('#wizardProgressBar').css('width', progress + '%');
-        
+
         // Update step indicators
         $('.wizard-step').removeClass('active completed');
         $('.wizard-step').each(function() {
@@ -627,14 +654,14 @@ $(document).ready(function() {
                 $(this).addClass('active');
             }
         });
-        
+
         // Update buttons
         if (page === 1) {
             $('#prevBtn').hide();
         } else {
             $('#prevBtn').show();
         }
-        
+
         if (page === totalPages) {
             $('#nextBtn').hide();
             $('#submitBtn').show();
@@ -655,11 +682,11 @@ $(document).ready(function() {
                 $(this).removeClass('is-invalid');
             }
         });
-        
+
         if (!isValid) {
             alert('Please fill in all required fields before proceeding.');
         }
-        
+
         return isValid;
     }
 
@@ -672,30 +699,30 @@ $(document).ready(function() {
         const oldFuelTypeIds = {!! json_encode(old('fuel_type_ids', [])) !!};
         const oldTransmissionIds = {!! json_encode(old('transmission_ids', [])) !!};
         const oldColourIds = {!! json_encode(old('colour_ids', [])) !!};
-        
+
         if (oldSegmentId) {
             $('#segment_id').val(oldSegmentId);
-            
+
             // Load sub-segments for the old segment
             $.get('/leads/ajax/sub-segments/' + oldSegmentId, function(data) {
                 $('#sub_segment_id').html('<option value="">Select Sub Segment</option>');
                 data.forEach(function(subSegment) {
                     $('#sub_segment_id').append('<option value="' + subSegment.id + '">' + subSegment.name + '</option>');
                 });
-                
+
                 if (oldSubSegmentId) {
                     $('#sub_segment_id').val(oldSubSegmentId);
-                    
+
                     // Load vehicle models for the old sub-segment
                     $.get('/leads/ajax/vehicle-models/' + oldSubSegmentId, function(data) {
                         $('#vehicle_model_id').html('<option value="">Select Model</option>');
                         data.forEach(function(model) {
                             $('#vehicle_model_id').append('<option value="' + model.id + '">' + model.name + '</option>');
                         });
-                        
+
                         if (oldVehicleModelId) {
                             $('#vehicle_model_id').val(oldVehicleModelId);
-                            
+
                             // Load variants for the old vehicle model
                             $.get('/leads/ajax/variants/' + oldVehicleModelId, function(data) {
                                 $('#variant_ids').html('');
@@ -703,7 +730,7 @@ $(document).ready(function() {
                                     const selected = oldVariantIds.includes(variant.id) ? 'selected' : '';
                                     $('#variant_ids').append('<option value="' + variant.id + '" ' + selected + '>' + variant.name + '</option>');
                                 });
-                                
+
                                 // Load fuel types, transmissions, and colours if variants are selected
                                 if (oldVariantIds.length > 0) {
                                     $.post('/leads/ajax/fuel-types', { variant_ids: oldVariantIds }, function(data) {
@@ -713,7 +740,7 @@ $(document).ready(function() {
                                             $('#fuel_type_ids').append('<option value="' + fuelType.id + '" ' + selected + '>' + fuelType.name + '</option>');
                                         });
                                     });
-                                    
+
                                     $.post('/leads/ajax/transmissions', { variant_ids: oldVariantIds }, function(data) {
                                         $('#transmission_ids').html('');
                                         data.forEach(function(transmission) {
@@ -721,7 +748,7 @@ $(document).ready(function() {
                                             $('#transmission_ids').append('<option value="' + transmission.id + '" ' + selected + '>' + transmission.name + '</option>');
                                         });
                                     });
-                                    
+
                                     $.post('/leads/ajax/colours', { variant_ids: oldVariantIds }, function(data) {
                                         $('#colour_ids').html('');
                                         data.forEach(function(colour) {
@@ -737,9 +764,54 @@ $(document).ready(function() {
             });
         }
     }
-    
+
     // Restore old values on page load (after validation errors)
     restoreOldValues();
+
+    // Enquiry Type -> Lead Source
+    $('#enquiry_type_id').change(function() {
+        const enquiryTypeId = $(this).val();
+        const $leadSource = $('#lead_source_id');
+
+        if (!enquiryTypeId) {
+            // No enquiry type selected - disable and reset lead source
+            $leadSource.prop('disabled', true).html('<option value=\"\">Select Enquiry Type first</option>');
+            return;
+        }
+
+        // Enable lead source dropdown
+        $leadSource.prop('disabled', false).html('<option value=\"\">Loading...</option>');
+
+        $.get('/leads/ajax/lead-sources/' + enquiryTypeId, function(response) {
+            if (response.success && response.lead_sources) {
+                $leadSource.html('<option value=\"\">Select Source</option>');
+                response.lead_sources.forEach(function(source) {
+                    $leadSource.append(
+                        '<option value=\"' + source.id + '\">' + source.campaign + '</option>'
+                    );
+                });
+            } else {
+                $leadSource.html('<option value=\"\">No sources available</option>');
+            }
+        }).fail(function() {
+            console.error('Failed to load lead sources for enquiry type');
+            $leadSource.html('<option value=\"\">Error loading sources</option>');
+        });
+    });
+
+    // Load lead sources on page load if enquiry type is already selected (for validation errors)
+    const oldEnquiryTypeId = '{{ old("enquiry_type_id") }}';
+    if (oldEnquiryTypeId) {
+        $('#enquiry_type_id').val(oldEnquiryTypeId).trigger('change');
+
+        // After loading sources, restore old lead source selection
+        setTimeout(function() {
+            const oldLeadSourceId = '{{ old("lead_source_id") }}';
+            if (oldLeadSourceId) {
+                $('#lead_source_id').val(oldLeadSourceId);
+            }
+        }, 500);
+    }
 
     // Cascading Dropdowns - Segment -> Sub Segment
     $('#segment_id').change(function() {
@@ -747,7 +819,7 @@ $(document).ready(function() {
         $('#sub_segment_id').html('<option value="">Select Sub Segment</option>');
         $('#vehicle_model_id').html('<option value="">Select Model</option>');
         $('#variant_ids').html('');
-        
+
         if (segmentId) {
             $.get('/leads/ajax/sub-segments/' + segmentId, function(data) {
                 data.forEach(function(subSegment) {
@@ -762,7 +834,7 @@ $(document).ready(function() {
         const subSegmentId = $(this).val();
         $('#vehicle_model_id').html('<option value="">Select Model</option>');
         $('#variant_ids').html('');
-        
+
         if (subSegmentId) {
             $.get('/leads/ajax/vehicle-models/' + subSegmentId, function(data) {
                 data.forEach(function(model) {
@@ -776,7 +848,7 @@ $(document).ready(function() {
     $('#vehicle_model_id').change(function() {
         const modelId = $(this).val();
         $('#variant_ids').html('');
-        
+
         if (modelId) {
             $.get('/leads/ajax/variants/' + modelId, function(data) {
                 data.forEach(function(variant) {
@@ -789,7 +861,7 @@ $(document).ready(function() {
     // Variants -> Fuel Types, Transmissions, Colours
     $('#variant_ids').change(function() {
         const variantIds = $(this).val();
-        
+
         if (variantIds && variantIds.length > 0) {
             // Fuel Types
             $.post('/leads/ajax/fuel-types', { variant_ids: variantIds }, function(data) {
@@ -805,7 +877,7 @@ $(document).ready(function() {
                     width: '100%'
                 });
             });
-            
+
             // Transmissions
             $.post('/leads/ajax/transmissions', { variant_ids: variantIds }, function(data) {
                 $('#transmission_ids').select2('destroy');
@@ -820,7 +892,7 @@ $(document).ready(function() {
                     width: '100%'
                 });
             });
-            
+
             // Colours
             $.post('/leads/ajax/colours', { variant_ids: variantIds }, function(data) {
                 $('#colour_ids').select2('destroy');
@@ -849,12 +921,28 @@ $(document).ready(function() {
         }
     });
 
+    // Exchange Make -> Brand Model
+    $('#exchange_make_id').change(function() {
+        const makeId = $(this).val();
+        $('#exchange_brand_model_id').html('<option value="">Select Model</option>');
+
+        if (makeId) {
+            $.get('/leads/ajax/brand-models/' + makeId, function(response) {
+                if (response.success && response.brand_models) {
+                    response.brand_models.forEach(function(model) {
+                        $('#exchange_brand_model_id').append('<option value="' + model.id + '">' + model.name + '</option>');
+                    });
+                }
+            });
+        }
+    });
+
     // Company -> Location
     $('#company_id').change(function() {
         const companyId = $(this).val();
         $('#location_id').html('<option value="">Select Location</option>');
         $('#assigned_to').html('<option value="">Select Sales Consultant</option>');
-        
+
         if (companyId) {
             $.get('/leads/ajax/locations/' + companyId, function(data) {
                 data.forEach(function(location) {
@@ -868,7 +956,7 @@ $(document).ready(function() {
     $('#location_id').change(function() {
         const locationId = $(this).val();
         $('#assigned_to').html('<option value="">Select Sales Consultant</option>');
-        
+
         if (locationId) {
             $.get('/leads/ajax/sales-consultants/' + locationId, function(data) {
                 data.forEach(function(consultant) {
@@ -883,12 +971,12 @@ $(document).ready(function() {
         const stateName = $(this).val();
         $('#district_id').html('<option value="">Select District</option>');
         $('#city_id').html('<option value="">Select City</option>');
-        
+
         if (stateName) {
             // Get state ID from the selected option
             const stateOption = $(this).find('option:selected');
             const stateId = stateOption.data('id') || stateName;
-            
+
             $.get('/leads/ajax/districts/' + encodeURIComponent(stateId), function(data) {
                 data.forEach(function(district) {
                     $('#district_id').append('<option value="' + district.name + '" data-id="' + district.id + '">' + district.name + '</option>');
@@ -903,11 +991,11 @@ $(document).ready(function() {
     $('#district_id').change(function() {
         const districtName = $(this).val();
         $('#city_id').html('<option value="">Select City</option>');
-        
+
         if (districtName) {
             const districtOption = $(this).find('option:selected');
             const districtId = districtOption.data('id') || districtName;
-            
+
             $.get('/leads/ajax/cities/' + encodeURIComponent(districtId), function(data) {
                 data.forEach(function(city) {
                     $('#city_id').append('<option value="' + city.name + '">' + city.name + '</option>');
@@ -922,15 +1010,15 @@ $(document).ready(function() {
     const oldState = '{{ old("state") }}';
     const oldDistrict = '{{ old("district") }}';
     const oldCity = '{{ old("city") }}';
-    
+
     if (oldState) {
         $('#state_id').val(oldState).trigger('change');
-        
+
         // Wait for districts to load, then set old district
         setTimeout(function() {
             if (oldDistrict) {
                 $('#district_id').val(oldDistrict).trigger('change');
-                
+
                 // Wait for cities to load, then set old city
                 setTimeout(function() {
                     if (oldCity) {
@@ -945,6 +1033,49 @@ $(document).ready(function() {
     if ('{{ old("purchase_type") }}' === 'exchange_buy') {
         $('#exchange_fields').show();
     }
+
+    // Pincode -> Location Auto-fill
+    let pincodeTimeout;
+    $('#pincode').on('input', function() {
+        const pincode = $(this).val().replace(/[^0-9]/g, '');
+        $(this).val(pincode);
+
+        clearTimeout(pincodeTimeout);
+
+        if (pincode.length === 6) {
+            pincodeTimeout = setTimeout(function() {
+                $.get('/leads/ajax/location-by-pincode/' + pincode, function(response) {
+                    if (response.success) {
+                        // Set state
+                        if (response.state) {
+                            $('#state_id').val(response.state.name).trigger('change');
+
+                            // Wait for districts to load, then set district
+                            setTimeout(function() {
+                                if (response.district) {
+                                    $('#district_id').val(response.district.name).trigger('change');
+
+                                    // Wait for cities to load, then set city
+                                    setTimeout(function() {
+                                        if (response.city) {
+                                            $('#city_id').val(response.city.name);
+                                        }
+                                    }, 500);
+                                }
+                            }, 500);
+                        }
+                    } else {
+                        // Show message if location not found
+                        if (response.message) {
+                            console.log(response.message);
+                        }
+                    }
+                }).fail(function() {
+                    console.log('Unable to fetch location by pincode');
+                });
+            }, 500); // Wait 500ms after user stops typing
+        }
+    });
 });
 } // End initializePage
 </script>

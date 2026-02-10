@@ -1,17 +1,17 @@
 @extends('layouts/contentNavbarLayout')
 
-@section('title', 'Lead Status')
+@section('title', 'Lead Stage')
 
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
-  Lead Status
+  Lead Stage
 </h4>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between">
-        <h5 class="mb-0">Lead Status List</h5>
+    <h5 class="mb-0">Lead Stage List</h5>
         <a href="{{ route('lead-statuses.create') }}" class="btn btn-primary">
-            Add Lead Status
+            Add Lead Stage
         </a>
     </div>
     <div class="table-responsive">
@@ -35,7 +35,7 @@
                         @endif
                     </td>
                     <td>
-                       
+
                         <a href="{{ route('lead-statuses.edit', $status->id) }}" class="btn btn-sm btn-warning">Edit</a>
                         <form action="{{ route('lead-statuses.destroy', $status->id) }}" method="POST" class="d-inline" id="delete-form-{{ $status->id }}">
                             @csrf

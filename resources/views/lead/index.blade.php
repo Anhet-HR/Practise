@@ -46,7 +46,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label">Lead Status</label>
+                <label class="form-label">Lead Stage</label>
                 <select id="filterStatus" class="form-select">
                     <option value="">All Statuses</option>
                     @foreach($leadStatuses as $status)

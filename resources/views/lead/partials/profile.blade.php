@@ -70,7 +70,7 @@
                 <td>{{ $lead->leadSource->campaign ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="fw-bold">Lead Status:</td>
+                <td class="fw-bold">Lead Stage:</td>
                 <td>{{ $lead->leadStatus->name ?? '-' }}</td>
             </tr>
             <tr>
