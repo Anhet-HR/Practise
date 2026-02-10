@@ -36,7 +36,7 @@
 
                     <!-- Page 1: Customer Details -->
                     <div class="wizard-page" id="page1">
-                        <h5 class="mb-3">Customer Details</h5>
+                        <h5 class="mb-3" id="customer">Customer Details</h5>
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">First Name <span class="text-danger">*</span></label>
@@ -78,7 +78,7 @@
 
                     <!-- Page 2: Additional Details -->
                     <div class="wizard-page" id="page2" style="display: none;">
-                        <h5 class="mb-3">Additional Details</h5>
+                        <h5 class="mb-3" id="additional">Additional Details</h5>
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label">Gender</label>
@@ -191,7 +191,7 @@
 
                     <!-- Page 3: Enquiry Details -->
                     <div class="wizard-page" id="page3" style="display: none;">
-                        <h5 class="mb-3">Enquiry Details</h5>
+                        <h5 class="mb-3" id="enquiry">Enquiry Details</h5>
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label">Enquiry Type</label>
@@ -319,7 +319,7 @@
 
                     <!-- Page 4: Purchase Details -->
                     <div class="wizard-page" id="page4" style="display: none;">
-                        <h5 class="mb-3">Purchase Details</h5>
+                        <h5 class="mb-3" id="purchase">Purchase Details</h5>
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Purchase Type</label>
@@ -440,6 +440,24 @@
                             </div>
 
                             <div class="col-md-6">
+                                <label class="form-label">Lead Response</label>
+                                <select name="lead_response_id" class="form-select @error('lead_response_id') is-invalid @enderror">
+                                    <option value="">Select Lead Response</option>
+                                    @foreach($statusSources as $response)
+                                        <option value="{{ $response->id }}" {{ old('lead_response_id') == $response->id ? 'selected' : '' }}>
+                                            {{ $response->response }}
+                                            @if($response->leadStatus)
+                                                ({{ ucfirst($response->leadStatus->name) }})
+                                            @endif
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('lead_response_id')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
                                 <label class="form-label">Next Follow-up Date</label>
                                 <input type="date" name="next_follow_up" class="form-control @error('next_follow_up') is-invalid @enderror"
                                        value="{{ old('next_follow_up') }}">
@@ -452,7 +470,7 @@
 
                     <!-- Page 5: Assignment -->
                     <div class="wizard-page" id="page5" style="display: none;">
-                        <h5 class="mb-3">Assignment</h5>
+                        <h5 class="mb-3" id="assignment">Assignment</h5>
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Company</label>
@@ -492,8 +510,9 @@
                             <div class="col-md-6">
                                 <label class="form-label">Status <span class="text-danger">*</span></label>
                                 <select name="status" class="form-select @error('status') is-invalid @enderror" required>
+                                    {{-- "Inactive" is used as Draft; default to Active so leads are not auto-saved as draft --}}
+                                    <option value="inactive" {{ old('status') == 'inactive' ? 'selected' : '' }}>Draft</option>
                                     <option value="active" {{ old('status', 'active') == 'active' ? 'selected' : '' }}>Active</option>
-                                    <option value="inactive" {{ old('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
                                 </select>
                                 @error('status')
                                     <div class="invalid-feedback">{{ $message }}</div>
@@ -517,7 +536,12 @@
                             <button type="button" class="btn btn-secondary" id="prevBtn" style="display: none;">
                                 <i class='bx bx-chevron-left'></i> Previous
                             </button>
-                            <div></div>
+                            <div class="d-flex gap-2">
+                                {{-- Save as Draft is always available so user can draft from any step --}}
+                                <button type="button" class="btn btn-warning" id="saveDraftBtn">
+                                    <i class='bx bx-save'></i> Save as Draft
+                                </button>
+                            </div>
                             <button type="button" class="btn btn-primary" id="nextBtn">
                                 Next <i class='bx bx-chevron-right'></i>
                             </button>
@@ -586,6 +610,25 @@ $(document).ready(function() {
     let currentPage = 1;
     const totalPages = 5;
 
+    // If URL hash points to a specific section, jump directly to that page
+    switch (window.location.hash) {
+        case '#customer':
+            currentPage = 1;
+            break;
+        case '#additional':
+            currentPage = 2;
+            break;
+        case '#enquiry':
+            currentPage = 3;
+            break;
+        case '#purchase':
+            currentPage = 4;
+            break;
+        case '#assignment':
+            currentPage = 5;
+            break;
+    }
+
     // Initialize wizard
     showPage(currentPage);
 
@@ -616,6 +659,27 @@ $(document).ready(function() {
         placeholder: 'Select colours',
         allowClear: true,
         width: '100%'
+    });
+
+    // Save as Draft from any step – set status to Draft and submit
+    $('#saveDraftBtn').click(function() {
+        const $statusSelect = $('select[name="status"]');
+        if ($statusSelect.length) {
+            $statusSelect.val('inactive');
+        } else {
+            // Fallback: inject hidden status field as inactive
+            if ($('#leadWizardForm input[name="status"]').length === 0) {
+                $('<input>').attr({
+                    type: 'hidden',
+                    name: 'status',
+                    value: 'inactive'
+                }).appendTo('#leadWizardForm');
+            } else {
+                $('#leadWizardForm input[name="status"]').val('inactive');
+            }
+        }
+
+        $('#leadWizardForm').submit();
     });
 
     // Next button
@@ -1034,7 +1098,7 @@ $(document).ready(function() {
         $('#exchange_fields').show();
     }
 
-    // Pincode -> Location Auto-fill
+    // Pincode -> Location Auto-fill (restrict manual change while valid pincode is set)
     let pincodeTimeout;
     $('#pincode').on('input', function() {
         const pincode = $(this).val().replace(/[^0-9]/g, '');
@@ -1042,39 +1106,48 @@ $(document).ready(function() {
 
         clearTimeout(pincodeTimeout);
 
-        if (pincode.length === 6) {
-            pincodeTimeout = setTimeout(function() {
-                $.get('/leads/ajax/location-by-pincode/' + pincode, function(response) {
-                    if (response.success) {
-                        // Set state
-                        if (response.state) {
-                            $('#state_id').val(response.state.name).trigger('change');
-
-                            // Wait for districts to load, then set district
-                            setTimeout(function() {
-                                if (response.district) {
-                                    $('#district_id').val(response.district.name).trigger('change');
-
-                                    // Wait for cities to load, then set city
-                                    setTimeout(function() {
-                                        if (response.city) {
-                                            $('#city_id').val(response.city.name);
-                                        }
-                                    }, 500);
-                                }
-                            }, 500);
-                        }
-                    } else {
-                        // Show message if location not found
-                        if (response.message) {
-                            console.log(response.message);
-                        }
-                    }
-                }).fail(function() {
-                    console.log('Unable to fetch location by pincode');
-                });
-            }, 500); // Wait 500ms after user stops typing
+        // If pincode is incomplete, clear and re-enable manual selection
+        if (pincode.length !== 6) {
+            $('#state_id, #district_id, #city_id').prop('disabled', false);
+            return;
         }
+
+        pincodeTimeout = setTimeout(function() {
+            $.get('/leads/ajax/location-by-pincode/' + pincode, function(response) {
+                if (response.success) {
+                    // Set state
+                    if (response.state) {
+                        $('#state_id').val(response.state.name).trigger('change');
+
+                        // Wait for districts to load, then set district
+                        setTimeout(function() {
+                            if (response.district) {
+                                $('#district_id').val(response.district.name).trigger('change');
+
+                                // Wait for cities to load, then set city
+                                setTimeout(function() {
+                                    if (response.city) {
+                                        $('#city_id').val(response.city.name);
+                                    }
+                                }, 500);
+                            }
+                        }, 500);
+                    }
+
+                    // Disable manual modification once auto-filled from pincode
+                    $('#state_id, #district_id, #city_id').prop('disabled', true);
+                } else {
+                    // Allow manual selection if location not found
+                    if (response.message) {
+                        console.log(response.message);
+                    }
+                    $('#state_id, #district_id, #city_id').prop('disabled', false);
+                }
+            }).fail(function() {
+                console.log('Unable to fetch location by pincode');
+                $('#state_id, #district_id, #city_id').prop('disabled', false);
+            });
+        }, 500); // Wait 500ms after user stops typing
     });
 });
 } // End initializePage

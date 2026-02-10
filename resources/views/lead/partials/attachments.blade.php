@@ -70,8 +70,8 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">File <span class="text-danger">*</span></label>
-                        <input type="file" name="file" class="form-control" required>
-                        <small class="text-muted">Max file size: 10MB</small>
+                        <input type="file" name="file" class="form-control" required accept=".jpeg,.jpg,.png,.pdf">
+                        <small class="text-muted">Allowed types: JPEG, PNG, PDF. Max file size: 10MB</small>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -92,21 +92,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const attachmentForm = document.getElementById('attachmentForm');
     const uploadBtn = document.getElementById('uploadAttachmentBtn');
     const modal = new bootstrap.Modal(document.getElementById('uploadAttachmentModal'));
-    
+
     if (attachmentForm) {
         attachmentForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             // Show loader
             const btnText = uploadBtn.querySelector('.btn-text');
             const spinner = uploadBtn.querySelector('.spinner-border');
             btnText.classList.add('d-none');
             spinner.classList.remove('d-none');
             uploadBtn.disabled = true;
-            
+
             // Get form data
             const formData = new FormData(this);
-            
+
             // Submit via AJAX
             fetch(this.action, {
                 method: 'POST',
@@ -120,10 +120,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Close modal
                     modal.hide();
-                    
+
                     // Reset form
                     attachmentForm.reset();
-                    
+
                     // Refresh only the attachments list
                     fetch(window.location.href)
                         .then(response => response.text())

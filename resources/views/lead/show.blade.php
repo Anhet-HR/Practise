@@ -66,7 +66,7 @@
             </li>
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#calls" aria-controls="calls" aria-selected="false">
-                    <i class='bx bx-phone'></i> Calls
+                    <i class='bx bx-phone'></i> Follow-ups
                 </button>
             </li>
             <li class="nav-item">

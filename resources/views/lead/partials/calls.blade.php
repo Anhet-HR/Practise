@@ -1,6 +1,6 @@
 <div class="mb-3">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCallModal">
-        <i class='bx bx-plus'></i> Log Call
+        <i class='bx bx-plus'></i> Add Follow-up
     </button>
 </div>
 
@@ -10,12 +10,11 @@
         <thead>
             <tr>
                 <th>SL</th>
-                <th>Call Date</th>
-                <th>Subject</th>
+                <th>Follow-up Date</th>
                 <th>Number</th>
                 <th>Type</th>
-                <th>Duration (min)</th>
-                <th>Message</th>
+                <th>Lead Response</th>
+                <th>Likely Purchase</th>
                 <th>Logged By</th>
                 <th>Actions</th>
             </tr>
@@ -25,21 +24,44 @@
                 <tr>
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ $call->call_date->format('d/m/Y') }}</td>
-                    <td>{{ $call->subject ?? '-' }}</td>
                     <td>{{ $call->number }}</td>
                     <td>
                         <span class="badge bg-{{ $call->type == 'incoming' ? 'success' : 'info' }}">
                             {{ ucfirst($call->type) }}
                         </span>
                     </td>
-                    <td>{{ $call->duration ?? '-' }}</td>
-                    <td>{{ Str::limit($call->message, 50) }}</td>
+                    <td>
+                        @if($call->responseMaster)
+                            {{ $call->responseMaster->response }}
+                            @if($call->responseMaster->leadStatus)
+                                ({{ ucfirst($call->responseMaster->leadStatus->name) }})
+                            @endif
+                        @else
+                            -
+                        @endif
+                    </td>
+                    <td>
+                        @if($call->likelyLeadType)
+                            @php
+                                $ltName = strtolower($call->likelyLeadType->name);
+                                $ltBadge = match($ltName) {
+                                    'hot' => 'badge bg-label-danger',
+                                    'warm' => 'badge bg-label-warning',
+                                    'cold' => 'badge bg-label-info',
+                                    default => 'badge bg-label-secondary'
+                                };
+                            @endphp
+                            <span class="{{ $ltBadge }}">{{ $call->likelyLeadType->name }}</span>
+                        @else
+                            -
+                        @endif
+                    </td>
                     <td>{{ $call->creator->name ?? '-' }}</td>
                     <td>
                         <form action="{{ route('leads.calls.destroy', $call->id) }}" method="POST" class="d-inline">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this call?')">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this follow-up?')">
                                 <i class='bx bx-trash'></i>
                             </button>
                         </form>
@@ -47,7 +69,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9" class="text-center text-muted">No calls logged</td>
+                    <td colspan="9" class="text-center text-muted">No follow-ups added</td>
                 </tr>
             @endforelse
             </tbody>
@@ -55,14 +77,14 @@
     </div>
 </div>
 
-<!-- Add Call Modal -->
+<!-- Add Follow-up Modal -->
 <div class="modal fade" id="addCallModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form id="callForm" action="{{ route('leads.calls.store', $lead->id) }}" method="POST">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title">Log Call</h5>
+                    <h5 class="modal-title">Add Follow-up</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -73,7 +95,13 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Number <span class="text-danger">*</span></label>
-                            <input type="text" name="number" class="form-control" required>
+                            <input
+                                type="text"
+                                name="number"
+                                class="form-control"
+                                value="{{ old('number', $lead->mobile_no) }}"
+                                required
+                            >
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Type <span class="text-danger">*</span></label>
@@ -82,24 +110,48 @@
                                 <option value="outgoing">Outgoing</option>
                             </select>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Duration (minutes)</label>
-                            <input type="number" name="duration" class="form-control">
+                        <div class="col-md-12">
+                            <label class="form-label">Lead Response</label>
+                            <select name="lead_response" class="form-select">
+                                <option value="">Select response</option>
+                                @php
+                                    $statusSources = \App\Models\StatusSource::with('leadStatus')->get();
+                                @endphp
+                                @foreach($statusSources as $response)
+                                    <option value="{{ $response->id }}">
+                                        {{ $response->response }} @if($response->leadStatus) ({{ $response->leadStatus->name }}) @endif
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="col-md-12">
-                            <label class="form-label">Subject</label>
-                            <input type="text" name="subject" class="form-control">
-                        </div>
-                        <div class="col-md-12">
-                            <label class="form-label">Message</label>
-                            <textarea name="message" class="form-control" rows="3"></textarea>
+                            <label class="form-label">Likely Purchase</label>
+                            <select name="likely_purchase" class="form-select">
+                                <option value="">Select likely purchase</option>
+                                @php
+                                    $leadTypes = \App\Models\LeadType::whereNotNull('likely_purchase')->get();
+                                @endphp
+                                @foreach($leadTypes as $type)
+                                    <option value="{{ $type->likely_purchase }}">
+                                        @if($type->likely_purchase == 'under_15_days')
+                                            Under 15 Days
+                                        @elseif($type->likely_purchase == '15_to_45_days')
+                                            15 to 45 Days
+                                        @elseif($type->likely_purchase == 'above_45_days')
+                                            Above 45 Days
+                                        @else
+                                            {{ $type->likely_purchase }}
+                                        @endif
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary" id="saveCallBtn">
-                        <span class="btn-text">Save Call</span>
+                        <span class="btn-text">Save Follow-up</span>
                         <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
                     </button>
                 </div>
@@ -114,21 +166,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const callForm = document.getElementById('callForm');
     const saveBtn = document.getElementById('saveCallBtn');
     const modal = new bootstrap.Modal(document.getElementById('addCallModal'));
-    
+
     if (callForm) {
         callForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             // Show loader
             const btnText = saveBtn.querySelector('.btn-text');
             const spinner = saveBtn.querySelector('.spinner-border');
             btnText.classList.add('d-none');
             spinner.classList.remove('d-none');
             saveBtn.disabled = true;
-            
+
             // Get form data
             const formData = new FormData(this);
-            
+
             // Submit via AJAX
             fetch(this.action, {
                 method: 'POST',
@@ -142,10 +194,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Close modal
                     modal.hide();
-                    
+
                     // Reset form
                     callForm.reset();
-                    
+
                     // Refresh only the calls list
                     fetch(window.location.href)
                         .then(response => response.text())

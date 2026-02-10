@@ -15,7 +15,7 @@ class LeadAttachmentController extends Controller
     {
         $request->validate([
             'title' => 'required|string|max:255',
-            'file' => 'required|file|max:10240', // 10MB max
+            'file' => 'required|file|mimes:jpeg,png,pdf|max:10240', // 10MB max, only JPEG, PNG, PDF
         ]);
 
         if ($request->hasFile('file')) {
@@ -67,7 +67,7 @@ class LeadAttachmentController extends Controller
     public function destroy(Request $request, LeadAttachment $attachment)
     {
         $lead = $attachment->lead;
-        
+
         // Delete file from storage
         if (Storage::disk('public')->exists($attachment->file_path)) {
             Storage::disk('public')->delete($attachment->file_path);

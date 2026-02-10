@@ -43,6 +43,7 @@ class Lead extends Model
         'exchange_kms',
         'exchange_no_of_owners',
         'likely_purchase',
+        'lead_response_id',
         'next_follow_up',
         
         // Page 5 - Assignment
@@ -81,6 +82,11 @@ class Lead extends Model
     public function leadStatus()
     {
         return $this->belongsTo(LeadStatus::class);
+    }
+
+    public function leadResponse()
+    {
+        return $this->belongsTo(StatusSource::class, 'lead_response_id');
     }
 
     public function segment()

@@ -14,10 +14,10 @@ class FuelTypeSeeder extends Seeder
     public function run(): void
     {
       $fuelTypes = [
-        ['name' => 'Petrol'],
-        ['name' => 'Diesel'],
-        ['name' => 'Electric'],
-        ['name' => 'CNG'],
+        ['name' => 'Petrol',   'status' => 'active'],
+        ['name' => 'Diesel',   'status' => 'active'],
+        ['name' => 'Electric', 'status' => 'active'],
+        ['name' => 'CNG',      'status' => 'active'],
       ];
 
       foreach ($fuelTypes as $fuelType) {
