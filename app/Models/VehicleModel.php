@@ -12,10 +12,6 @@ class VehicleModel extends Model
   protected $fillable = [
     'name',
     'segment_id',
-    'transmission_id',
-    'fuel_type_id',
-    'dealer_location_id',
-    'company_id',
     'status',
   ];
 
