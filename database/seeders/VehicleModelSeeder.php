@@ -62,7 +62,7 @@ class VehicleModelSeeder extends Seeder
         ];
 
         foreach ($vehicleModels as $modelData) {
-            // Pick one transmission, fuel type, dealer location and company for required FK columns
+            // Pick one transmission, fuel type, dealer location and company for pivot relations
             $selectedTransmission = $transmissions->random();
             $selectedDealerLocation = $dealerLocations->random();
             $selectedCompany = $companies->random();
@@ -78,18 +78,14 @@ class VehicleModelSeeder extends Seeder
                     : $fuelTypes->random();
             }
 
-            // Create/update the vehicle model including all non-nullable columns
+            // Create/update the vehicle model (company / transmission / fuel are now handled via pivot tables)
             $model = VehicleModel::updateOrCreate(
                 [
                     'name' => $modelData['name'],
-                    'company_id' => $selectedCompany->id,
+                    'segment_id' => $modelData['segment_id'],
                 ],
                 [
                     'segment_id' => $modelData['segment_id'],
-                    'transmission_id' => $selectedTransmission->id,
-                    'fuel_type_id' => $selectedFuelType->id,
-                    'dealer_location_id' => $selectedDealerLocation->id,
-                    'company_id' => $selectedCompany->id,
                     'status' => $modelData['status'],
                 ]
             );
