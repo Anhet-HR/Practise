@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Employee extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'emp_code',
+        'mile_id',
+        'employee_name',
+        'company_id',
+        'is_left',
+        'is_user',
+        'designation_id',
+        'segment_id',
+        'department_id',
+        'dealer_location_id',
+        'subsegment_id',
+        'reporting_to',
+        'mobile_number',
+        'email',
+        'date_of_joining',
+        'employee_status',
+        'left_date',
+        'role_id',
+        'user_id',
+    ];
+
+    protected $casts = [
+        'department_id'      => 'array',
+        'dealer_location_id' => 'array',
+        'subsegment_id'      => 'array',
+        'reporting_to'       => 'array',
+        'date_of_joining'    => 'date',
+        'left_date'          => 'date',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function designation()
+    {
+        return $this->belongsTo(Designation::class);
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function segment()
+    {
+        return $this->belongsTo(Segment::class);
+    }
+}
+

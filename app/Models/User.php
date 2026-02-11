@@ -15,7 +15,7 @@ class User extends Authenticatable
      * Mass assignable attributes
      */
     protected $fillable = [
-        
+
         // AUTH
         'name',
         'email',
@@ -41,7 +41,7 @@ class User extends Authenticatable
         'dealer_location_id',
         'subsegment_id',
         'reporting_to',
-        
+
 
         // CONTACT
         'mobile_number',
@@ -50,7 +50,6 @@ class User extends Authenticatable
         'date_of_joining',
         'employee_status',
         'left_date',
-
     ];
 
     /**
@@ -96,6 +95,11 @@ class User extends Authenticatable
     public function company()
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function employee()
+    {
+        return $this->hasOne(Employee::class);
     }
 
     /**

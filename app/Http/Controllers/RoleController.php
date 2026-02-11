@@ -35,15 +35,15 @@ class RoleController extends Controller
         ]);
 
         $permissions = $data['permissions'] ?? [];
-        
+
         // Create role with name and description
         $roleData = ['name' => $data['name']];
         if (!empty($data['description'])) {
             $roleData['description'] = $data['description'];
         }
-        
+
         $role = Role::create($roleData);
-        
+
         if (!empty($permissions)) {
             $role->syncPermissions($permissions);
         }
@@ -53,6 +53,11 @@ class RoleController extends Controller
 
     public function edit(Role $role)
     {
+        // Prevent editing Super Admin role
+        if ($role->name === 'superadmin') {
+            abort(403, 'You are not allowed to modify the Super Admin role or its permissions.');
+        }
+
         // Gather permissions grouped by menu
         $permissions = Permission::all()->groupBy(function($p) {
             $parts = explode(':', $p->name);
@@ -67,6 +72,11 @@ class RoleController extends Controller
 
     public function update(Request $request, Role $role)
     {
+        // Prevent updating Super Admin role
+        if ($role->name === 'superadmin') {
+            abort(403, 'You are not allowed to modify the Super Admin role or its permissions.');
+        }
+
         $data = $request->validate([
             'name' => 'required|string|max:255|unique:roles,name,' . $role->id,
             'description' => 'nullable|string|max:500',
@@ -75,7 +85,7 @@ class RoleController extends Controller
         ]);
 
         $permissions = $data['permissions'] ?? [];
-        
+
         // Update role with name and description
         $roleData = ['name' => $data['name']];
         if (!empty($data['description'])) {
@@ -83,9 +93,9 @@ class RoleController extends Controller
         } else {
             $roleData['description'] = null;
         }
-        
+
         $role->update($roleData);
-        
+
         // Sync permissions
         $role->syncPermissions($permissions);
 
@@ -94,6 +104,11 @@ class RoleController extends Controller
 
     public function destroy(Role $role)
     {
+        // Prevent deleting Super Admin role
+        if ($role->name === 'superadmin') {
+            abort(403, 'You are not allowed to delete the Super Admin role.');
+        }
+
         $role->delete();
         return redirect()->route('roles.index')->with('success', 'Role deleted.');
     }

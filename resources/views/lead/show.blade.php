@@ -31,14 +31,16 @@
                     @if($lead->leadSource)
                         <span class="badge bg-label-info">{{ $lead->leadSource->campaign }}</span>
                     @endif
-                    @if($lead->leadStatus)
-                        @php
-                            $statusName = strtolower($lead->leadStatus->name);
-                            $badgeClass = $statusName === 'closed'
-                                ? 'badge bg-label-danger'
-                                : 'badge bg-label-success';
-                        @endphp
-                        <span class="{{ $badgeClass }}">{{ $lead->leadStatus->name }}</span>
+                    @php
+                        // Record-level status: active = Active, inactive = Draft, closed = Closed
+                        $recordStatus = $lead->status ?? 'active';
+                    @endphp
+                    @if($recordStatus === 'closed')
+                        <span class="badge bg-label-danger">Closed</span>
+                    @elseif($recordStatus === 'active')
+                        <span class="badge bg-label-success">Active</span>
+                    @else
+                        <span class="badge bg-label-warning text-dark">Draft</span>
                     @endif
                 </div>
             </div>
