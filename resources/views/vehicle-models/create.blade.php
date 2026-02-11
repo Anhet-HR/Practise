@@ -59,7 +59,7 @@
         }
         .form-section { padding: 2rem 2.5rem; }
         .form-section:last-child { border-bottom: none; }
-        
+
         /* Modern Multi-Select Styling */
         .multi-select-container {
             position: relative;
@@ -176,7 +176,7 @@
             from { opacity: 0; transform: scale(0.8); }
             to { opacity: 1; transform: scale(1); }
         }
-        
+
         /* Ensure form sections have proper spacing */
         .form-section {
             padding: 2rem 2.5rem;
@@ -257,7 +257,7 @@
                                 </div>
                                 <div class="col-md-3">
                                     <label class="form-label fw-medium mb-2">Fuel Type <span class="text-danger">*</span></label>
-                                    
+
                                     <div class="multi-select-container" data-target="fuel_type_ids">
                                         <div class="selected-tags" id="fuel-tags"></div>
                                         <div class="multi-select-placeholder" id="fuel-placeholder">Select fuel types</div>
@@ -437,201 +437,214 @@
 
 @section('page-script')
 <script>
-$(function() {
-    // Multi-select functionality
-    function initMultiSelect() {
-        $('.multi-select-container').each(function() {
-            const container = $(this);
-            const tagsContainer = container.find('.selected-tags');
-            const placeholder = container.find('.multi-select-placeholder');
-            const dropdown = container.find('.multi-select-dropdown');
-            const hiddenSelect = $('#' + container.data('target'));
-            
-            console.log('Initializing multi-select for:', container.data('target'));
-            console.log('Found options:', dropdown.find('.multi-select-option').length);
-            
-            // Toggle dropdown
-            container.on('click', function(e) {
-                e.stopPropagation();
-                
-                // Close other dropdowns first
-                $('.multi-select-dropdown').not(dropdown).removeClass('show').hide();
-                $('.multi-select-container').not(container).removeClass('active');
-                
-                // Toggle current dropdown
-                if (dropdown.hasClass('show')) {
-                    dropdown.removeClass('show').hide();
-                    container.removeClass('active');
-                } else {
-                    // Position dropdown properly to avoid overlap
-                    positionDropdown(container, dropdown);
-                    dropdown.addClass('show').show();
-                    container.addClass('active');
-                }
-            });
-            
-            // Option selection
-            dropdown.find('.multi-select-option').on('click', function(e) {
-                e.stopPropagation();
-                const option = $(this);
-                const value = option.data('value');
-                const text = option.find('span').text();
-                const checkbox = option.find('.option-checkbox');
-                
-                console.log('Option clicked:', value, text);
-                
-                if (option.hasClass('selected')) {
-                    // Deselect
-                    option.removeClass('selected');
-                    checkbox.removeClass('checked').html('');
-                    removeTag(value, tagsContainer, hiddenSelect);
-                } else {
-                    // Select
-                    option.addClass('selected');
-                    checkbox.addClass('checked').html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
+// Wait for jQuery to be available (Vite or other bundlers may load it asynchronously)
+(function checkJQuery() {
+    if (typeof jQuery !== 'undefined') {
+        initializeVehicleModelCreatePage();
+    } else {
+        setTimeout(checkJQuery, 50);
+    }
+})();
+
+function initializeVehicleModelCreatePage() {
+    $(document).ready(function () {
+        // Multi-select functionality
+        function initMultiSelect() {
+            $('.multi-select-container').each(function() {
+                const container = $(this);
+                const tagsContainer = container.find('.selected-tags');
+                const placeholder = container.find('.multi-select-placeholder');
+                const dropdown = container.find('.multi-select-dropdown');
+                const hiddenSelect = $('#' + container.data('target'));
+
+                console.log('Initializing multi-select for:', container.data('target'));
+                console.log('Found options:', dropdown.find('.multi-select-option').length);
+
+                // Toggle dropdown
+                container.on('click', function(e) {
+                    e.stopPropagation();
+
+                    // Close other dropdowns first
+                    $('.multi-select-dropdown').not(dropdown).removeClass('show').hide();
+                    $('.multi-select-container').not(container).removeClass('active');
+
+                    // Toggle current dropdown
+                    if (dropdown.hasClass('show')) {
+                        dropdown.removeClass('show').hide();
+                        container.removeClass('active');
+                    } else {
+                        // Position dropdown properly to avoid overlap
+                        positionDropdown(container, dropdown);
+                        dropdown.addClass('show').show();
+                        container.addClass('active');
+                    }
+                });
+
+                // Option selection
+                dropdown.find('.multi-select-option').on('click', function(e) {
+                    e.stopPropagation();
+                    const option = $(this);
+                    const value = option.data('value');
+                    const text = option.find('span').text();
+                    const checkbox = option.find('.option-checkbox');
+
+                    console.log('Option clicked:', value, text);
+
+                    if (option.hasClass('selected')) {
+                        // Deselect
+                        option.removeClass('selected');
+                        checkbox.removeClass('checked').html('');
+                        removeTag(value, tagsContainer, hiddenSelect);
+                    } else {
+                        // Select
+                        option.addClass('selected');
+                        checkbox.addClass('checked').html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
+                        addTag(value, text, tagsContainer, hiddenSelect);
+                    }
+
+                    updatePlaceholder(tagsContainer, placeholder);
+                });
+
+                // Initialize with old values
+                const selectedValues = [];
+                hiddenSelect.find('option:selected').each(function() {
+                    const value = $(this).val();
+                    const text = $(this).text();
+                    selectedValues.push(value);
                     addTag(value, text, tagsContainer, hiddenSelect);
-                }
-                
+
+                    const optionElement = dropdown.find(`.multi-select-option[data-value="${value}"]`);
+                    optionElement.addClass('selected');
+                    optionElement.find('.option-checkbox')
+                        .addClass('checked')
+                        .html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
+                });
+
+                console.log('Initialized with values:', selectedValues);
                 updatePlaceholder(tagsContainer, placeholder);
             });
-            
-            // Initialize with old values
-            const selectedValues = [];
-            hiddenSelect.find('option:selected').each(function() {
-                const value = $(this).val();
-                const text = $(this).text();
-                selectedValues.push(value);
-                addTag(value, text, tagsContainer, hiddenSelect);
-                
-                const optionElement = dropdown.find(`.multi-select-option[data-value="${value}"]`);
-                optionElement.addClass('selected');
-                optionElement.find('.option-checkbox')
-                    .addClass('checked')
-                    .html('<i class="bx bx-check" style="font-size: 12px; color: white;"></i>');
+
+            // Close dropdowns on outside click
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.multi-select-container').length) {
+                    $('.multi-select-dropdown').removeClass('show').hide();
+                    $('.multi-select-container').removeClass('active');
+                }
             });
-            
-            console.log('Initialized with values:', selectedValues);
-            updatePlaceholder(tagsContainer, placeholder);
-        });
-        
-        // Close dropdowns on outside click
-        $(document).on('click', function(e) {
-            if (!$(e.target).closest('.multi-select-container').length) {
+
+            // Close dropdowns on scroll to prevent positioning issues
+            $(window).on('scroll', function() {
                 $('.multi-select-dropdown').removeClass('show').hide();
                 $('.multi-select-container').removeClass('active');
+            });
+        }
+
+        // Function to position dropdown to avoid overlap
+        function positionDropdown(container, dropdown) {
+            const containerOffset = container.offset();
+            const containerHeight = container.outerHeight();
+            const dropdownHeight = 200; // max-height from CSS
+            const windowHeight = $(window).height();
+            const scrollTop = $(window).scrollTop();
+
+            // Calculate space below and above the container
+            const spaceBelow = windowHeight - (containerOffset.top - scrollTop + containerHeight);
+            const spaceAbove = containerOffset.top - scrollTop;
+
+            // Reset any previous positioning
+            dropdown.css({
+                'top': '',
+                'bottom': '',
+                'transform': ''
+            });
+
+            // If not enough space below, but more space above, show dropdown above
+            if (spaceBelow < dropdownHeight && spaceAbove > spaceBelow) {
+                dropdown.css({
+                    'top': 'auto',
+                    'bottom': 'calc(100% + 4px)'
+                });
+            } else {
+                dropdown.css({
+                    'top': 'calc(100% + 4px)',
+                    'bottom': 'auto'
+                });
             }
-        });
-        
-        // Close dropdowns on scroll to prevent positioning issues
-        $(window).on('scroll', function() {
-            $('.multi-select-dropdown').removeClass('show').hide();
-            $('.multi-select-container').removeClass('active');
-        });
-    }
-    
-    // Function to position dropdown to avoid overlap
-    function positionDropdown(container, dropdown) {
-        const containerOffset = container.offset();
-        const containerHeight = container.outerHeight();
-        const dropdownHeight = 200; // max-height from CSS
-        const windowHeight = $(window).height();
-        const scrollTop = $(window).scrollTop();
-        
-        // Calculate space below and above the container
-        const spaceBelow = windowHeight - (containerOffset.top - scrollTop + containerHeight);
-        const spaceAbove = containerOffset.top - scrollTop;
-        
-        // Reset any previous positioning
-        dropdown.css({
-            'top': '',
-            'bottom': '',
-            'transform': ''
-        });
-        
-        // If not enough space below, but more space above, show dropdown above
-        if (spaceBelow < dropdownHeight && spaceAbove > spaceBelow) {
-            dropdown.css({
-                'top': 'auto',
-                'bottom': 'calc(100% + 4px)'
-            });
-        } else {
-            dropdown.css({
-                'top': 'calc(100% + 4px)',
-                'bottom': 'auto'
-            });
         }
-    }
-    
-    function addTag(value, text, tagsContainer, hiddenSelect) {
-        // Check if tag already exists
-        if (tagsContainer.find(`[data-value="${value}"]`).length > 0) {
-            return;
-        }
-        
-        const tag = $(`
-            <div class="tag-item" data-value="${value}">
-                <span>${text}</span>
-                <div class="tag-remove">
-                    <i class="bx bx-x" style="font-size: 12px;"></i>
+
+        function addTag(value, text, tagsContainer, hiddenSelect) {
+            // Check if tag already exists
+            if (tagsContainer.find(`[data-value="${value}"]`).length > 0) {
+                return;
+            }
+
+            const tag = $(`
+                <div class="tag-item" data-value="${value}">
+                    <span>${text}</span>
+                    <div class="tag-remove">
+                        <i class="bx bx-x" style="font-size: 12px;"></i>
+                    </div>
                 </div>
-            </div>
-        `);
-        
-        tag.find('.tag-remove').on('click', function(e) {
-            e.stopPropagation();
-            removeTag(value, tagsContainer, hiddenSelect);
-            const container = tagsContainer.closest('.multi-select-container');
-            const option = container.find(`.multi-select-option[data-value="${value}"]`);
-            option.removeClass('selected');
-            option.find('.option-checkbox').removeClass('checked').html('');
-            updatePlaceholder(tagsContainer, tagsContainer.siblings('.multi-select-placeholder'));
+            `);
+
+            tag.find('.tag-remove').on('click', function(e) {
+                e.stopPropagation();
+                removeTag(value, tagsContainer, hiddenSelect);
+                const container = tagsContainer.closest('.multi-select-container');
+                const option = container.find(`.multi-select-option[data-value="${value}"]`);
+                option.removeClass('selected');
+                option.find('.option-checkbox').removeClass('checked').html('');
+                updatePlaceholder(tagsContainer, tagsContainer.siblings('.multi-select-placeholder'));
+            });
+
+            tagsContainer.append(tag);
+            hiddenSelect.find(`option[value="${value}"]`).prop('selected', true);
+            console.log('Added tag:', value, text);
+        }
+
+        function removeTag(value, tagsContainer, hiddenSelect) {
+            tagsContainer.find(`[data-value="${value}"]`).remove();
+            hiddenSelect.find(`option[value="${value}"]`).prop('selected', false);
+            console.log('Removed tag:', value);
+        }
+
+        function updatePlaceholder(tagsContainer, placeholder) {
+            if (tagsContainer.children().length > 0) {
+                placeholder.hide();
+            } else {
+                placeholder.show();
+            }
+        }
+
+        // Initialize multi-select
+        console.log('Document ready, initializing multi-select...');
+        console.log('Fuel types available:', $('#fuel-dropdown .multi-select-option').length);
+        initMultiSelect();
+
+        // Status toggle sync
+        $('#statusSwitch').on('change', function() {
+            $('#status').val(this.checked ? 'active' : 'inactive');
         });
-        
-        tagsContainer.append(tag);
-        hiddenSelect.find(`option[value="${value}"]`).prop('selected', true);
-        console.log('Added tag:', value, text);
-    }
-    
-    function removeTag(value, tagsContainer, hiddenSelect) {
-        tagsContainer.find(`[data-value="${value}"]`).remove();
-        hiddenSelect.find(`option[value="${value}"]`).prop('selected', false);
-        console.log('Removed tag:', value);
-    }
-    
-    function updatePlaceholder(tagsContainer, placeholder) {
-        if (tagsContainer.children().length > 0) {
-            placeholder.hide();
-        } else {
-            placeholder.show();
-        }
-    }
-    
-    // Initialize multi-select
-    console.log('Document ready, initializing multi-select...');
-    console.log('Fuel types available:', $('#fuel-dropdown .multi-select-option').length);
-    initMultiSelect();
 
-    // Status toggle sync
-    $('#statusSwitch').on('change', function() {
-        $('#status').val(this.checked ? 'active' : 'inactive');
-    });
-
-    // Form validation
-    FormValidation.formValidation('#modelForm', {
-        fields: {
-            name: { validators: { notEmpty: { message: 'Model name required' } } },
-            segment_id: { validators: { notEmpty: { message: 'Select segment' } } },
-            'transmission_ids[]': { validators: { choice: { min: 1, message: 'Select at least one transmission' } } },
-            'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } },
-            'colour_ids[]': { validators: { choice: { min: 1, message: 'Select at least one colour' } } },
-            'dealer_location_ids[]': { validators: { choice: { min: 1, message: 'Select at least one dealer location' } } },
-            'company_ids[]': { validators: { choice: { min: 1, message: 'Select at least one company' } } }
-        },
-        plugins: {
-            bootstrap5: new FormValidation.plugins.Bootstrap5(),
-            submitButton: new FormValidation.plugins.SubmitButton()
+        // Form validation (guard in case plugin is not yet loaded)
+        if (typeof FormValidation !== 'undefined') {
+            FormValidation.formValidation('#modelForm', {
+                fields: {
+                    name: { validators: { notEmpty: { message: 'Model name required' } } },
+                    segment_id: { validators: { notEmpty: { message: 'Select segment' } } },
+                    'transmission_ids[]': { validators: { choice: { min: 1, message: 'Select at least one transmission' } } },
+                    'fuel_type_ids[]': { validators: { choice: { min: 1, message: 'Select at least one fuel type' } } },
+                    'colour_ids[]': { validators: { choice: { min: 1, message: 'Select at least one colour' } } },
+                    'dealer_location_ids[]': { validators: { choice: { min: 1, message: 'Select at least one dealer location' } } },
+                    'company_ids[]': { validators: { choice: { min: 1, message: 'Select at least one company' } } }
+                },
+                plugins: {
+                    bootstrap5: new FormValidation.plugins.Bootstrap5(),
+                    submitButton: new FormValidation.plugins.SubmitButton()
+                }
+            });
         }
     });
-});
+}
 </script>
 @endsection

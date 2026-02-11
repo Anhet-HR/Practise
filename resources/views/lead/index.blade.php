@@ -46,15 +46,6 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label">Lead Stage</label>
-                <select id="filterStatus" class="form-select">
-                    <option value="">All Statuses</option>
-                    @foreach($leadStatuses as $status)
-                        <option value="{{ $status->id }}">{{ $status->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-3">
                 <label class="form-label">&nbsp;</label>
                 <div class="d-flex gap-2">
                     <button type="button" id="applyFilters" class="btn btn-primary flex-fill">
@@ -97,7 +88,7 @@
             </tbody>
         </table>
     </div>
-    
+
     <!-- Pagination -->
     <div class="card-footer" id="paginationContainer">
     </div>
@@ -132,7 +123,6 @@ function loadLeads(page = 1) {
     const formData = {
         lead_type_id: $('#filterType').val(),
         lead_source_id: $('#filterSource').val(),
-        lead_status_id: $('#filterStatus').val(),
         page: page
     };
 
@@ -159,7 +149,7 @@ function loadLeads(page = 1) {
                 $('#leadsTableBody').html(response.html);
                 $('#paginationContainer').html(response.pagination);
                 currentPage = page;
-                
+
                 // Attach click handlers to pagination links
                 attachPaginationHandlers();
             }
@@ -198,12 +188,12 @@ $(document).ready(function() {
 
     // Reset filters
     $('#resetFilters').on('click', function() {
-        $('#filterType, #filterSource, #filterStatus').val('');
+        $('#filterType, #filterSource').val('');
         loadLeads(1);
     });
 
     // Allow Enter key to apply filters
-    $('#filterType, #filterSource, #filterStatus').on('keypress', function(e) {
+    $('#filterType, #filterSource').on('keypress', function(e) {
         if (e.which === 13) {
             loadLeads(1);
         }
