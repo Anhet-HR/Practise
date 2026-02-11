@@ -66,7 +66,6 @@
                     <th>ID</th>
                     <th>TYPE</th>
                     <th>SOURCE</th>
-                    <th>STATUS</th>
                     <th>DATE</th>
                     <th>NAME</th>
                     <th>MOBILE</th>
@@ -79,7 +78,7 @@
             </thead>
             <tbody id="leadsTableBody">
                 <tr>
-                    <td colspan="12" class="text-center">
+                    <td colspan="11" class="text-center">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
@@ -129,7 +128,7 @@ function loadLeads(page = 1) {
     // Show loading state
     $('#leadsTableBody').html(`
         <tr>
-            <td colspan="12" class="text-center">
+            <td colspan="11" class="text-center">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Loading...</span>
                 </div>
@@ -157,7 +156,7 @@ function loadLeads(page = 1) {
         error: function(xhr) {
             $('#leadsTableBody').html(`
                 <tr>
-                    <td colspan="12" class="text-center text-danger">
+                    <td colspan="11" class="text-center text-danger">
                         Error loading data. Please try again.
                     </td>
                 </tr>

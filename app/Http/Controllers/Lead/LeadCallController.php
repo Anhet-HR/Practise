@@ -70,11 +70,11 @@ class LeadCallController extends Controller
 
         // Sync lead likely_purchase / lead_type from latest follow-up
         $this->syncLeadLikelyPurchase($call->lead);
-        
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Call updated successfully.']);
         }
-        
+
         return back()->with('success', 'Call updated successfully.');
     }
 
@@ -87,52 +87,58 @@ class LeadCallController extends Controller
         if ($lead) {
             $this->syncLeadLikelyPurchase($lead);
         }
-        
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Call deleted successfully.']);
         }
-        
+
         return back()->with('success', 'Call deleted successfully.');
     }
 
     /**
-     * Ensure the lead's likely_purchase and lead_type_id follow the latest follow-up.
+     * Ensure the lead's likely_purchase / lead_type_id and lead_response / lead_status_id
+     * follow the latest relevant follow-up.
      */
     protected function syncLeadLikelyPurchase(Lead $lead): void
     {
-        // Get the latest follow-up that has a likely_purchase set
-        $latestCall = $lead->calls()
+        // === 1) Sync likely_purchase / lead_type_id from the latest call that has likely_purchase ===
+        $latestLikelyPurchaseCall = $lead->calls()
             ->whereNotNull('likely_purchase')
             ->orderBy('call_date', 'desc')
             ->orderBy('id', 'desc')
             ->first();
 
-        if (!$latestCall) {
-            return;
+        if ($latestLikelyPurchaseCall) {
+            $lead->likely_purchase = $latestLikelyPurchaseCall->likely_purchase;
+
+            // Map likely_purchase string to a LeadType (Hot/Warm/Cold)
+            $leadType = LeadType::where('likely_purchase', $latestLikelyPurchaseCall->likely_purchase)->first();
+            if ($leadType) {
+                $lead->lead_type_id = $leadType->id;
+            }
         }
 
-        $lead->likely_purchase = $latestCall->likely_purchase;
+        // === 2) Sync lead_response / lead_status_id from the latest call that has a response ===
+        $latestResponseCall = $lead->calls()
+            ->whereNotNull('lead_response')
+            ->orderBy('call_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
 
-        // Sync lead response and lead status from latest follow-up if available
-        if (!empty($latestCall->lead_response)) {
-            $statusSource = StatusSource::with('leadStatus')->find($latestCall->lead_response);
+        if ($latestResponseCall && !empty($latestResponseCall->lead_response)) {
+            $statusSource = StatusSource::with('leadStatus')->find($latestResponseCall->lead_response);
             if ($statusSource) {
                 // Store the selected response on the lead
                 $lead->lead_response_id = $statusSource->id;
 
-                // Align lead stage (lead_status_id) with the master mapping (Active / Closed)
+                // Align lead stage (lead_status_id) with the master mapping (e.g., Active / Closed)
                 if ($statusSource->lead_status_id) {
                     $lead->lead_status_id = $statusSource->lead_status_id;
                 }
             }
         }
 
-        // Map likely_purchase string to a LeadType (Hot/Warm/Cold)
-        $leadType = LeadType::where('likely_purchase', $latestCall->likely_purchase)->first();
-        if ($leadType) {
-            $lead->lead_type_id = $leadType->id;
-        }
-
+        // Persist any changes applied above
         $lead->save();
     }
 }
