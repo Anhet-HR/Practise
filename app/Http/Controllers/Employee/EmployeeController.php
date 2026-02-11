@@ -6,25 +6,26 @@ use App\Models\Company;
 use App\Models\DealerLocation;
 use App\Models\Department;
 use App\Models\Designation;
+use App\Models\Employee;
 use App\Models\Segment;
 use App\Models\SubSegment;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
 {
     public function index()
     {
-        // $employees = User::where('id', '!=','1')->get();
-        $employees = User::with([
+        $employees = Employee::with([
             'designation',
             'company',
             'segment',
-        ])
-            ->where('id', '!=', 1)
-            ->get();
+            'user',
+        ])->get();
 
         return view('employee.index', compact('employees'));
     }
@@ -34,17 +35,17 @@ class EmployeeController extends Controller
         $departments  = Department::where('status', 'active')->get();
         $designations = Designation::where('status', 'active')->get();
         $segments     = Segment::where('status', 'active')->get();
-        $users        = User::with('designation')->where('id', '!=', 1)->get();
+        $reportingEmployees = Employee::with('designation')->get();
         $roles        = Role::where('id', '!=', 1)->get();
         $companies    = Company::where('status', 'active')->get();
 
         return view(
             'employee.create',
-            compact('users', 'departments', 'designations', 'segments', 'roles', 'companies')
+            compact('reportingEmployees', 'departments', 'designations', 'segments', 'roles', 'companies')
         );
     }
 
-    public function store(Request $request)
+    public function storeOld(Request $request)
     {
         // --------------------------------------------------
         // 1. BASE VALIDATION (always required)
@@ -72,7 +73,7 @@ class EmployeeController extends Controller
         if ($request->reporting_status == 0) {
 
             $rules = array_merge($rules, [
-            
+
                 'company_id'           => 'required|exists:companies,id',
                 'segment_id'           => 'required|exists:segments,id',
 
@@ -86,7 +87,7 @@ class EmployeeController extends Controller
                 'subsegment_id.*'      => 'exists:sub_segments,id',
 
                 'reporting_to'         => 'nullable|array',
-                'reporting_to.*'       => 'exists:users,id',
+                'reporting_to.*'       => 'exists:employees,id',
             ]);
         }
 
@@ -137,22 +138,134 @@ class EmployeeController extends Controller
             ->with('success', 'Employee created successfully');
     }
 
-    public function edit(User $employee)
+    public function store(Request $request)
     {
+        // --------------------------------------------------
+        // 1. BASE VALIDATION (always required)
+        // --------------------------------------------------
+        $rules = [
+            'emp_code'        => [
+                'required',
+                'string',
+                'max:50',
+                'unique:employees,emp_code',
+            ],
+            'mile_id'         => 'required|string|max:50',
+            'employee_name'   => 'required|string|max:255',
+            'date_of_joining' => 'required|date',
+            'mobile_number'   => 'required|digits:10',
+            'email'           => [
+                'required',
+                'email',
+                'unique:employees,email',
+                'unique:users,email',
+            ],
+            'designation_id'  => 'required|exists:designations,id',
+            'reporting_status' => 'required|boolean',
+            'is_user'         => 'nullable|in:yes,no',
+            'role_id'         => 'nullable|exists:roles,id',
+            'password'        => 'nullable|min:8',
+            'employee_status' => 'required|in:active,inactive',
+        ];
+
+        // --------------------------------------------------
+        // 2. IF reporting_status = OFF (0) → FULL VALIDATION
+        // --------------------------------------------------
+        if ($request->reporting_status == 0) {
+            $rules = array_merge($rules, [
+                'company_id'           => 'required|exists:companies,id',
+                'segment_id'           => 'required|exists:segments,id',
+                'department_id'        => 'required|array',
+                'department_id.*'      => 'exists:departments,id',
+                'dealer_location_id'   => 'required|array',
+                'dealer_location_id.*' => 'exists:dealer_locations,id',
+                'subsegment_id'        => 'required|array',
+                'subsegment_id.*'      => 'exists:sub_segments,id',
+                'reporting_to'         => 'nullable|array',
+                'reporting_to.*'       => 'exists:employees,id',
+            ]);
+        }
+
+        // If employee is a user, role is required
+        if ($request->is_user === 'yes') {
+            $rules['role_id'] = 'required|exists:roles,id';
+        }
+
+        $validated = $request->validate($rules);
+
+        DB::transaction(function () use ($validated, $request) {
+            // Create Employee (primary record)
+            $employee = Employee::create([
+                'emp_code'           => $validated['emp_code'],
+                'mile_id'            => $validated['mile_id'],
+                'employee_name'      => $validated['employee_name'],
+                'email'              => $validated['email'],
+                'designation_id'     => $validated['designation_id'],
+                'date_of_joining'    => $validated['date_of_joining'],
+                'mobile_number'      => $validated['mobile_number'],
+                'employee_status'    => $validated['employee_status'],
+                'company_id'         => $validated['company_id'] ?? 0,
+                'segment_id'         => $validated['segment_id'] ?? null,
+                'department_id'      => $validated['department_id'] ?? [],
+                'dealer_location_id' => $validated['dealer_location_id'] ?? [],
+                'subsegment_id'      => $validated['subsegment_id'] ?? [],
+                'reporting_to'       => $validated['reporting_to'] ?? [],
+                'is_user'            => $request->is_user === 'yes' ? 'yes' : 'no',
+                'is_left'            => 'no',
+                'left_date'          => null,
+                'role_id'            => $request->is_user === 'yes' ? $request->role_id : null,
+            ]);
+
+            // Optionally create linked User (login account)
+            if ($request->is_user === 'yes') {
+                $user = User::create([
+                    'name'             => $validated['employee_name'],
+                    'email'            => $validated['email'],
+                    'password'         => $request->password
+                        ? Hash::make($request->password)
+                        : null,
+                    'is_user'          => 'yes',
+                    'role_id'          => $request->role_id,
+                    'reporting_status' => $request->boolean('reporting_status'),
+                ]);
+
+                if ($request->role_id) {
+                    $role = Role::find($request->role_id);
+
+                    if ($role) {
+                        $user->syncRoles([$role->name]);
+                    }
+                }
+
+                $employee->update([
+                    'user_id' => $user->id,
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('employee.index')
+            ->with('success', 'Employee created successfully');
+    }
+
+    public function edit(Employee $employee)
+    {
+        $employee->load(['company', 'segment', 'designation', 'user']);
+
         $departments  = Department::where('status', 'active')->get();
         $designations = Designation::where('status', 'active')->get();
         $segments     = Segment::where('status', 'active')->get();
-        $users        = User::with('designation')->where('id', '!=', 1)->get();
+        $reportingEmployees = Employee::with('designation')->get();
         $roles        = Role::where('id', '!=', 1)->get();
         $companies    = Company::where('status', 'active')->get();
 
         return view(
             'employee.edit',
-            compact('employee', 'users', 'departments', 'designations', 'segments', 'roles', 'companies')
+            compact('employee', 'reportingEmployees', 'departments', 'designations', 'segments', 'roles', 'companies')
         );
     }
 
-    public function update(Request $request, $id)
+    public function updateOld(Request $request, $id)
     {
         $user = User::findOrFail($id);
 
@@ -193,7 +306,7 @@ class EmployeeController extends Controller
                 'subsegment_id.*'      => 'exists:sub_segments,id',
 
                 'reporting_to'         => 'nullable|array',
-                'reporting_to.*'       => 'exists:users,id',
+                'reporting_to.*'       => 'exists:employees,id',
             ]);
         }
 
@@ -245,6 +358,143 @@ class EmployeeController extends Controller
             $user->update(['role_id' => null]);
         }
 
+
+        return redirect()
+            ->route('employee.index')
+            ->with('success', 'Employee updated successfully');
+    }
+
+    public function update(Request $request, Employee $employee)
+    {
+        $user = $employee->user;
+
+        $rules = [
+            'emp_code'        => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('employees', 'emp_code')->ignore($employee->id),
+            ],
+            'mile_id'         => 'required|string|max:50',
+            'employee_name'   => 'required|string|max:255',
+            'date_of_joining' => 'required|date',
+            'mobile_number'   => 'required|digits:10',
+            'email'           => [
+                'required',
+                'email',
+                Rule::unique('employees', 'email')->ignore($employee->id),
+                Rule::unique('users', 'email')->ignore(optional($user)->id),
+            ],
+            'designation_id'  => 'required|exists:designations,id',
+            'reporting_status' => 'required|boolean',
+            'is_user'         => 'nullable|in:yes,no',
+            'role_id'         => 'nullable|exists:roles,id',
+            'password'        => 'nullable|min:8',
+            'employee_status' => 'required|in:active,inactive',
+            'is_left'         => 'nullable|in:yes,no',
+            'left_date'       => 'nullable|date',
+        ];
+
+        if ($request->reporting_status == 0) {
+            $rules = array_merge($rules, [
+                'company_id'           => 'required|exists:companies,id',
+                'segment_id'           => 'required|exists:segments,id',
+                'department_id'        => 'required|array',
+                'department_id.*'      => 'exists:departments,id',
+                'dealer_location_id'   => 'required|array',
+                'dealer_location_id.*' => 'exists:dealer_locations,id',
+                'subsegment_id'        => 'required|array',
+                'subsegment_id.*'      => 'exists:sub_segments,id',
+                'reporting_to'         => 'nullable|array',
+                'reporting_to.*'       => 'exists:employees,id',
+            ]);
+        }
+
+        if ($request->is_user === 'yes') {
+            $rules['role_id'] = 'required|exists:roles,id';
+        }
+
+        $validated = $request->validate($rules);
+
+        DB::transaction(function () use ($validated, $request, $employee, $user) {
+            $isUserFlag = $request->is_user === 'yes' ? 'yes' : 'no';
+            $isLeftFlag = $request->is_left ?? $employee->is_left;
+
+            // Update employee
+            $employee->update([
+                'emp_code'           => $validated['emp_code'],
+                'mile_id'            => $validated['mile_id'],
+                'employee_name'      => $validated['employee_name'],
+                'email'              => $validated['email'],
+                'designation_id'     => $validated['designation_id'],
+                'date_of_joining'    => $validated['date_of_joining'],
+                'mobile_number'      => $validated['mobile_number'],
+                'employee_status'    => $validated['employee_status'],
+                'company_id'         => $validated['company_id'] ?? 0,
+                'segment_id'         => $validated['segment_id'] ?? null,
+                'department_id'      => $validated['department_id'] ?? [],
+                'dealer_location_id' => $validated['dealer_location_id'] ?? [],
+                'subsegment_id'      => $validated['subsegment_id'] ?? [],
+                'reporting_to'       => $validated['reporting_to'] ?? [],
+                'is_user'            => $isUserFlag,
+                'is_left'            => $isLeftFlag,
+                'left_date'          => $isLeftFlag === 'yes'
+                    ? ($validated['left_date'] ?? $employee->left_date)
+                    : null,
+                'role_id'            => $isUserFlag === 'yes' ? $request->role_id : null,
+            ]);
+
+            // Handle user account based on is_user flag
+            if ($isUserFlag === 'yes') {
+                if ($user) {
+                    $user->update([
+                        'name'             => $validated['employee_name'],
+                        'email'            => $validated['email'],
+                        'password'         => $request->password
+                            ? Hash::make($request->password)
+                            : $user->password,
+                        'is_user'          => 'yes',
+                        'role_id'          => $request->role_id,
+                        'reporting_status' => $request->boolean('reporting_status'),
+                    ]);
+                } else {
+                    $user = User::create([
+                        'name'             => $validated['employee_name'],
+                        'email'            => $validated['email'],
+                        'password'         => $request->password
+                            ? Hash::make($request->password)
+                            : null,
+                        'is_user'          => 'yes',
+                        'role_id'          => $request->role_id,
+                        'reporting_status' => $request->boolean('reporting_status'),
+                    ]);
+
+                    $employee->update([
+                        'user_id' => $user->id,
+                    ]);
+                }
+
+                if ($request->role_id) {
+                    $role = Role::find($request->role_id);
+
+                    if ($role) {
+                        $user->syncRoles([$role->name]);
+                    }
+                }
+            } else {
+                if ($user) {
+                    $user->roles()->detach();
+                    $user->update([
+                        'is_user' => 'no',
+                        'role_id' => null,
+                    ]);
+
+                    $employee->update([
+                        'user_id' => null,
+                    ]);
+                }
+            }
+        });
 
         return redirect()
             ->route('employee.index')

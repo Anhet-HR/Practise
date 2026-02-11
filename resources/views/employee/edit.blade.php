@@ -41,6 +41,16 @@
             <form action="{{ route('employee.update',$employee->id) }}" method="POST">
                 @csrf
 
+                @if ($errors->any())
+                    <div class="alert alert-danger">
+                        <ul class="mb-0">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 {{-- BASIC DETAILS --}}
                 <div class="form-section-title">Basic Details</div>
                 <div class="row g-3">
@@ -72,7 +82,7 @@
                             class="form-control @error('mile_id') is-invalid @enderror"
                             value="{{ old('mile_id', $employee->mile_id) }}"
                             placeholder="Enter MILE ID"
-                            
+
                         >
                         @error('mile_id')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -87,7 +97,7 @@
                             type="text"
                             name="employee_name"
                             class="form-control @error('employee_name') is-invalid @enderror"
-                            value="{{ old('employee_name', $employee->name) }}"
+                            value="{{ old('employee_name', $employee->employee_name) }}"
                             placeholder="Enter Employee Name"
                         >
                         @error('employee_name')
@@ -95,14 +105,14 @@
                         @enderror
                     </div>
 
-                    
+
 
                     <div class="col-md-4 mb-3">
                         <label class="form-label form-label-required">
                             Date of Joining <span class="text-danger">*</span>
                         </label>
 
-                        <input
+                            <input
                             type="date"
                             name="date_of_joining"
                             class="form-control @error('date_of_joining') is-invalid @enderror"
@@ -180,7 +190,7 @@
                                 name="reporting_status"
                                 value="1"
                                 style="width:40px;height:20px;cursor:pointer;"
-                                {{ old('reporting_status', $employee->reporting_status ?? 0) == 1 ? 'checked' : '' }}
+                                {{ old('reporting_status', optional($employee->user)->reporting_status ?? 0) == 1 ? 'checked' : '' }}
                             >
                         </div>
                     </div>
@@ -248,7 +258,7 @@
                             name="left_date"
                             class="form-control @error('left_date') is-invalid @enderror"
                             value="{{ old('left_date',date('Y-m-d')) }}"
-                            
+
                         >
                         @error('left_date')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -262,7 +272,7 @@
                         <select
                             name="employee_status" id="employee_status"
                             class="form-select @error('employee_status') is-invalid @enderror"
-                            
+
                         >
                             <option value="">Select Status</option>
                             <option value="active" {{ old('employee_status', $employee->employee_status ?? '') == 'active' ? 'selected' : '' }}>
@@ -280,7 +290,7 @@
                 </div>
 
                 @php
-                    $reportingStatus = old('reporting_status', $employee->reporting_status);
+                    $reportingStatus = old('reporting_status', optional($employee->user)->reporting_status ?? 0);
                 @endphp
 
                 {{-- ORGANIZATION DETAILS --}}
@@ -310,7 +320,7 @@
                     <div class="border rounded-3 mb-3" id="location-box" style="display:none;">
                         <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
                             <span class="fw-semibold text-capitalize" id="company-title">
-                              
+
                             </span>
 
                             <!-- <button
@@ -335,7 +345,7 @@
                             name="segment_id"
                             id="segment_id"
                             class="form-select @error('segment_id') is-invalid @enderror"
-                            
+
                         >
                             <option value="">Select Segment</option>
                             @foreach($segments as $segment)
@@ -419,24 +429,24 @@
                         </div>
 
                         <div class="row px-3 py-3" id="user-group">
-                            @foreach ($users as $user)
+                            @foreach ($reportingEmployees as $manager)
                                 <div class="col-md-3 col-sm-6 mb-2">
                                     <div class="form-check">
                                         <input
                                             type="checkbox"
                                             class="form-check-input user-checkbox"
-                                            id="user_{{ $user->id }}"
+                                            id="user_{{ $manager->id }}"
                                             name="reporting_to[]"
-                                            value="{{ $user->id }}"
-                                            {{ in_array($user->id, old('users', $employee->reporting_to ?? [])) ? 'checked' : '' }}
+                                            value="{{ $manager->id }}"
+                                            {{ in_array($manager->id, old('reporting_to', $employee->reporting_to ?? [])) ? 'checked' : '' }}
                                         >
                                         <label
                                             class="form-check-label text-muted"
-                                            for="user_{{ $user->id }}"
+                                            for="user_{{ $manager->id }}"
                                         >
-                                            {{ $user->name }}
+                                            {{ $manager->employee_name }}
                                             <small class="text-secondary">
-                                                ({{ $user->designation->designation_name ?? '' }})
+                                                ({{ $manager->designation->designation_name ?? '' }})
                                             </small>
                                         </label>
                                     </div>
@@ -462,6 +472,16 @@
 @section('page-script')
 <script>
 
+// Wait for jQuery to be available (Vite/asset pipeline may load it asynchronously)
+(function checkJQueryForEmployeeEdit() {
+    if (typeof jQuery !== 'undefined') {
+        initializeEmployeeEditPage();
+    } else {
+        setTimeout(checkJQueryForEmployeeEdit, 50);
+    }
+})();
+
+function initializeEmployeeEditPage() {
     $(document).ready(function () {
 
     // ================================
@@ -616,6 +636,7 @@
     });
 
 });
+}
 
      document.getElementById('is_user').addEventListener('change', function () {
          document.getElementById('password_div').classList.toggle('d-none', this.value !== 'yes');

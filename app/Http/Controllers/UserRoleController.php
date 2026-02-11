@@ -16,6 +16,13 @@ class UserRoleController extends Controller
 
     public function update(Request $request, User $user)
     {
+        // Protect Super Admin user (id=1) from role changes
+        if ($user->id === 1) {
+            return redirect()
+                ->route('users.index')
+                ->with('error', 'You are not allowed to change roles for the Super Admin user.');
+        }
+
         $data = $request->validate([
             'roles' => 'nullable|array',
             'roles.*' => 'exists:roles,name',

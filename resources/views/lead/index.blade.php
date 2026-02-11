@@ -87,7 +87,7 @@
             </tbody>
         </table>
     </div>
-
+    
     <!-- Pagination -->
     <div class="card-footer" id="paginationContainer">
     </div>
@@ -148,7 +148,7 @@ function loadLeads(page = 1) {
                 $('#leadsTableBody').html(response.html);
                 $('#paginationContainer').html(response.pagination);
                 currentPage = page;
-
+                
                 // Attach click handlers to pagination links
                 attachPaginationHandlers();
             }

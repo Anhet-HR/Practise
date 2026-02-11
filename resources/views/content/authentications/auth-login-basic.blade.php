@@ -41,7 +41,7 @@
                                     <input class="form-check-input" type="checkbox" id="remember-me" />
                                     <label class="form-check-label" for="remember-me"> Remember Me </label>
                                 </div>
-                                <a href="{{ url('auth/forgot-password-basic') }}">
+                                <a href="{{ route('auth-reset-password-basic') }}">
                                     <span>Forgot Password?</span>
                                 </a>
                             </div>
@@ -57,12 +57,7 @@
                         </div>
                     @endif
 
-                    <p class="text-center">
-                        <span>New on our platform?</span>
-                        <a href="{{ url('auth/register-basic') }}">
-                            <span>Create an account</span>
-                        </a>
-                    </p>
+                    {{-- Registration is disabled; no create account link --}}
                 </div>
             </div>
             <!-- /Register -->

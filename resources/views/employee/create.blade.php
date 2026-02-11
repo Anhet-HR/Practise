@@ -23,7 +23,7 @@
         border-bottom: 2px solid #e9ecef;
     }
 
-    
+
 </style>
 @endsection
 
@@ -43,6 +43,16 @@
             <form action="{{route('employee.store')}}" method="POST">
                 @csrf
 
+                @if ($errors->any())
+                    <div class="alert alert-danger">
+                        <ul class="mb-0">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 {{-- BASIC DETAILS --}}
                 <div class="form-section-title">Basic Details</div>
                 <div class="row g-3">
@@ -56,7 +66,7 @@
                             class="form-control @error('emp_code') is-invalid @enderror"
                             value="{{ old('emp_code') }}"
                             placeholder="Enter Emp Code"
-                            
+
                         >
                         @error('emp_code')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -73,7 +83,7 @@
                             class="form-control @error('mile_id') is-invalid @enderror"
                             value="{{ old('mile_id') }}"
                             placeholder="Enter MILE ID"
-                            
+
                         >
                         @error('mile_id')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -90,7 +100,7 @@
                             class="form-control @error('employee_name') is-invalid @enderror"
                             value="{{ old('employee_name') }}"
                             placeholder="Enter Employee Name"
-                            
+
                         >
                         @error('employee_name')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -104,7 +114,7 @@
                             name="date_of_joining"
                             class="form-control @error('date_of_joining') is-invalid @enderror"
                             value="{{ old('date_of_joining',date('Y-m-d')) }}"
-                           
+
                         >
                         @error('date_of_joining')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -122,7 +132,7 @@
                             class="form-control @error('mobile_number') is-invalid @enderror"
                             value="{{ old('mobile_number') }}"
                             placeholder="Enter Mobile Number"
-                            
+
                         >
                         @error('mobile_number')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -139,14 +149,14 @@
                             class="form-control @error('email') is-invalid @enderror"
                             value="{{ old('email') }}"
                             placeholder="Enter Email"
-                            
+
                         >
                         @error('mobile_number')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
 
-                    
+
 
                     <div class="col-md-4 mb-3">
                         <label class="form-label">
@@ -155,7 +165,7 @@
                         <select
                             name="designation_id" id="designation_id"
                             class="form-select @error('designation_id') is-invalid @enderror"
-                            
+
                         >
                             <option value="">Select Designation</option>
                             @foreach($designations as $designation)
@@ -217,7 +227,7 @@
                         <select
                             name="role_id" id="role_id"
                             class="form-select @error('role_id') is-invalid @enderror"
-                            
+
                         >
                             <option value="">Select Role</option>
                             @foreach($roles as $role)
@@ -250,7 +260,7 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-                    
+
                 </div>
 
                 {{-- ORGANIZATION DETAILS --}}
@@ -280,7 +290,7 @@
                     <div class="border rounded-3 mb-3" id="location-box" style="display:none;">
                         <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
                             <span class="fw-semibold text-capitalize" id="company-title">
-                                
+
                             </span>
 
                             <!-- <button
@@ -351,31 +361,31 @@
                         </div>
 
                         <div class="row px-3 py-3" id="user-group">
-                            @foreach ($users as $user)
+                            @foreach ($reportingEmployees as $manager)
                                 <div class="col-md-3 col-sm-6 mb-2">
                                     <div class="form-check">
                                         <input
                                             type="checkbox"
                                             class="form-check-input user-checkbox"
-                                            id="user_{{ $user->id }}"
+                                            id="user_{{ $manager->id }}"
                                             name="reporting_to[]"
-                                            value="{{ $user->id }}"
-                                            {{ in_array($user->id, old('users', [])) ? 'checked' : '' }}
+                                            value="{{ $manager->id }}"
+                                            {{ in_array($manager->id, old('reporting_to', [])) ? 'checked' : '' }}
                                         >
                                         <label
                                             class="form-check-label text-muted"
-                                            for="user_{{ $user->id }}"
+                                            for="user_{{ $manager->id }}"
                                         >
-                                            {{ $user->name }}
+                                            {{ $manager->employee_name }}
                                             <small class="text-secondary">
-                                                ({{ $user->designation->designation_name ?? '' }})
+                                                ({{ $manager->designation->designation_name ?? '' }})
                                             </small>
                                         </label>
                                     </div>
                                 </div>
                             @endforeach
                         </div>
-                       
+
                     </div>
 
 
@@ -452,6 +462,16 @@
 </script>
 
 <script>
+// Wait for jQuery to be available (Vite/asset pipeline may load it asynchronously)
+(function checkJQueryForEmployeeCreate() {
+    if (typeof jQuery !== 'undefined') {
+        initializeEmployeeCreatePage();
+    } else {
+        setTimeout(checkJQueryForEmployeeCreate, 50);
+    }
+})();
+
+function initializeEmployeeCreatePage() {
     let byCompanyUrl = "{{ route('employee.byLocations', ':companyId') }}";
     let selectedLocations = @json(old('dealer_location_id', []));
 
@@ -463,7 +483,7 @@
             return;
         }
 
-        // 🔥 Set company name as title
+        // Set company name as title
         $('#company-title').text(companyName);
 
         let url = byCompanyUrl.replace(':companyId', companyId);
@@ -518,16 +538,14 @@
         loadLocations(companyId, companyName);
     });
 
-    // Edit page support
+    // Load locations on validation error (old company_id)
     @if(old('company_id'))
         loadLocations(
             {{ old('company_id') }},
             $('#company_id option:selected').text()
         );
     @endif
-</script>
 
-<script>
     let bySegmentUrl = "{{ route('employee.bySegment', ':segmentId') }}";
     let selectedSubsegments = @json(old('subsegment_id', []));
 
@@ -539,7 +557,7 @@
             return;
         }
 
-        // 🔥 Set selected segment name as title
+        // Set selected segment name as title
         $('#segment-title').text(segmentName);
 
         let url = bySegmentUrl.replace(':segmentId', segmentId);
@@ -591,7 +609,7 @@
         loadSubsegments(segmentId, segmentName);
     });
 
-    // Edit page support
+    // Load subsegments on validation error (old segment_id)
     @if(old('segment_id'))
         loadSubsegments(
             {{ old('segment_id') }},
@@ -612,7 +630,7 @@
         }
 
     });
-
+}
 </script>
 
 @endsection

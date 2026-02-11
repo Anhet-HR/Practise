@@ -31,13 +31,13 @@
                 </tr>
             </thead>
             <tbody>
-                
+
                 @forelse($employees as $employee)
                     <tr id="row-{{ $employee->id }}">
                         <td>{{ $loop->iteration }}</td>
                         <td>{{ $employee->emp_code }}</td>
                         <td>{{ $employee->email }}</td>
-                        <td>{{ $employee->name }}</td>
+                        <td>{{ $employee->employee_name }}</td>
                         <td>{{ $employee->mobile_number }}</td>
                         <td>{{ $employee->designation->designation_name ?? '-' }}</td>
                         <td>{{ $employee->company->name ?? '-'}}</td>
@@ -51,7 +51,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="text-center text-muted">
+                        <td colspan="9" class="text-center text-muted">
                             No employees found
                         </td>
                     </tr>
