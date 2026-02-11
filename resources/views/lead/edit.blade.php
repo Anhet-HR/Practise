@@ -221,16 +221,19 @@
                             </div>
 
                             <div class="col-md-4">
-                                <label class="form-label">Lead Stage</label>
-                                <select name="lead_status_id" class="form-select @error('lead_status_id') is-invalid @enderror">
-                                    <option value="">Select Status</option>
-                                    @foreach($leadStatuses as $status)
-                                        <option value="{{ $status->id }}" {{ old('lead_status_id', $lead->lead_status_id) == $status->id ? 'selected' : '' }}>
-                                            {{ $status->name }}
+                                <label class="form-label">Lead Response</label>
+                                <select name="lead_response_id" class="form-select @error('lead_response_id') is-invalid @enderror">
+                                    <option value="">Select Lead Response</option>
+                                    @foreach($statusSources as $response)
+                                        <option value="{{ $response->id }}" {{ old('lead_response_id', $lead->lead_response_id) == $response->id ? 'selected' : '' }}>
+                                            {{ $response->response }}
+                                            @if($response->leadStatus)
+                                                ({{ ucfirst($response->leadStatus->name) }})
+                                            @endif
                                         </option>
                                     @endforeach
                                 </select>
-                                @error('lead_status_id')
+                                @error('lead_response_id')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
@@ -459,24 +462,6 @@
                                     @endforeach
                                 </select>
                                 @error('lead_type_id')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label">Lead Response</label>
-                                <select name="lead_response_id" class="form-select @error('lead_response_id') is-invalid @enderror">
-                                    <option value="">Select Lead Response</option>
-                                    @foreach($statusSources as $response)
-                                        <option value="{{ $response->id }}" {{ old('lead_response_id', $lead->lead_response_id) == $response->id ? 'selected' : '' }}>
-                                            {{ $response->response }}
-                                            @if($response->leadStatus)
-                                                ({{ ucfirst($response->leadStatus->name) }})
-                                            @endif
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('lead_response_id')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
