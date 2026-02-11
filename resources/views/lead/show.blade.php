@@ -32,7 +32,13 @@
                         <span class="badge bg-label-info">{{ $lead->leadSource->campaign }}</span>
                     @endif
                     @if($lead->leadStatus)
-                        <span class="badge bg-label-success">{{ $lead->leadStatus->name }}</span>
+                        @php
+                            $statusName = strtolower($lead->leadStatus->name);
+                            $badgeClass = $statusName === 'closed'
+                                ? 'badge bg-label-danger'
+                                : 'badge bg-label-success';
+                        @endphp
+                        <span class="{{ $badgeClass }}">{{ $lead->leadStatus->name }}</span>
                     @endif
                 </div>
             </div>

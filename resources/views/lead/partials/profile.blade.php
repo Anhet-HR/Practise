@@ -74,22 +74,25 @@
                 <td>{{ $lead->leadStatus->name ?? '-' }}</td>
             </tr>
             <tr>
+                <td class="fw-bold">Lead Response:</td>
+                <td>
+                    @if($lead->leadResponse)
+                        {{ $lead->leadResponse->response }}
+                        @if($lead->leadResponse->leadStatus)
+                            ({{ $lead->leadResponse->leadStatus->name }})
+                        @endif
+                    @else
+                        -
+                    @endif
+                </td>
+            </tr>
+            <tr>
                 <td class="fw-bold">Enquiry Type:</td>
                 <td>{{ $lead->enquiryType->name ?? '-' }}</td>
             </tr>
             <tr>
                 <td class="fw-bold">Next Follow Up:</td>
                 <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
-            </tr>
-            <tr>
-                <td class="fw-bold">Status:</td>
-                <td>
-                    @if($lead->status == 'active')
-                        <span class="badge bg-success">Active</span>
-                    @else
-                        <span class="badge bg-secondary">Inactive</span>
-                    @endif
-                </td>
             </tr>
         </table>
     </div>

@@ -18,24 +18,6 @@
             @endif
         </td>
         <td>{{ $lead->leadSource->campaign ?? '-' }}</td>
-        <td>
-            @if($lead->leadStatus)
-                @php
-                    $badgeClass = match(strtolower($lead->leadStatus->name)) {
-                        'new' => 'badge bg-label-primary',
-                        'contacted' => 'badge bg-label-secondary',
-                        'qualified' => 'badge bg-label-success',
-                        'unqualified' => 'badge bg-label-warning',
-                        'converted' => 'badge bg-label-info',
-                        'lost' => 'badge bg-label-danger',
-                        default => 'badge bg-label-secondary'
-                    };
-                @endphp
-                <span class="{{ $badgeClass }}">{{ $lead->leadStatus->name }}</span>
-            @else
-                -
-            @endif
-        </td>
         <td>{{ $lead->created_at->format('d/m/Y') }}</td>
         <td>{{ $lead->first_name }} {{ $lead->last_name }}</td>
         <td>{{ $lead->mobile_no ?? '-' }}</td>
@@ -43,7 +25,14 @@
         <td>{{ $lead->city ?? '-' }}</td>
         <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
         <td>
-            @if($lead->status == 'active')
+            @php
+                $isClosed = $lead->leadResponse
+                    && $lead->leadResponse->leadStatus
+                    && strtolower($lead->leadResponse->leadStatus->name) === 'closed';
+            @endphp
+            @if($isClosed)
+                <span class="badge bg-label-danger">Closed</span>
+            @elseif($lead->status == 'active')
                 <span class="badge bg-success">Active</span>
             @else
                 {{-- Treat inactive leads as Draft so they can be reused and submitted later --}}
@@ -84,6 +73,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="12" class="text-center">No leads found</td>
+        <td colspan="11" class="text-center">No leads found</td>
     </tr>
 @endforelse

@@ -57,7 +57,15 @@ class LeadController extends Controller
     public function getData(Request $request)
     {
         try {
-            $query = Lead::with(['leadType', 'leadSource', 'leadStatus', 'creator', 'location', 'company']);
+            $query = Lead::with([
+                'leadType',
+                'leadSource',
+                'leadStatus',
+                'leadResponse.leadStatus',
+                'creator',
+                'location',
+                'company'
+            ]);
 
             // Apply filters
             if ($request->filled('lead_type_id')) {
@@ -265,6 +273,7 @@ class LeadController extends Controller
                 'leadType',
                 'leadSource',
                 'leadStatus',
+                'leadResponse.leadStatus',
                 'creator',
                 'company',
                 'attachments.uploader',
