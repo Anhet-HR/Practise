@@ -25,14 +25,9 @@
         <td>{{ $lead->city ?? '-' }}</td>
         <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
         <td>
-            @php
-                $isClosed = $lead->leadResponse
-                    && $lead->leadResponse->leadStatus
-                    && strtolower($lead->leadResponse->leadStatus->name) === 'closed';
-            @endphp
-            @if($isClosed)
+            @if($lead->status === 'closed')
                 <span class="badge bg-label-danger">Closed</span>
-            @elseif($lead->status == 'active')
+            @elseif($lead->status === 'active')
                 <span class="badge bg-success">Active</span>
             @else
                 {{-- Treat inactive leads as Draft so they can be reused and submitted later --}}

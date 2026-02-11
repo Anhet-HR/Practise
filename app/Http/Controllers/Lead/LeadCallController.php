@@ -135,6 +135,11 @@ class LeadCallController extends Controller
                 if ($statusSource->lead_status_id) {
                     $lead->lead_status_id = $statusSource->lead_status_id;
                 }
+
+                // If the mapped lead status name is "closed", also mark the lead record as closed
+                if ($statusSource->leadStatus && strtolower($statusSource->leadStatus->name) === 'closed') {
+                    $lead->status = 'closed';
+                }
             }
         }
 
