@@ -50,6 +50,11 @@
                     <i class='bx bx-edit'></i> Edit
                 </a>
                 @endcan
+                @can('leads:assign')
+                <button type="button" class="btn btn-outline-primary btn-sm assign-lead-btn" data-lead-id="{{ $lead->id }}" data-lead-company-id="{{ $lead->company_id ?? '' }}" data-lead-location-id="{{ $lead->location_id ?? '' }}">
+                    <i class='bx bx-user-check'></i> Assign to Sales Person
+                </button>
+                @endcan
                 <a href="{{ route('leads.index') }}" class="btn btn-secondary btn-sm">
                     <i class='bx bx-arrow-back'></i> Back
                 </a>
@@ -62,19 +67,31 @@
 <div class="card">
     <div class="card-body">
         <ul class="nav nav-tabs" role="tablist">
+            @can('leads:view')
             <li class="nav-item">
                 <button type="button" class="nav-link active" role="tab" data-bs-toggle="tab" data-bs-target="#profile" aria-controls="profile" aria-selected="true">
                     <i class='bx bx-user'></i> Profile
                 </button>
             </li>
+            @endcan
+            @can('leads:attachments:view')
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#attachments" aria-controls="attachments" aria-selected="false">
                     <i class='bx bx-paperclip'></i> Attachments
                 </button>
             </li>
+            @endcan
+            @can('leads:calls:view')
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#calls" aria-controls="calls" aria-selected="false">
                     <i class='bx bx-phone'></i> Follow-ups
+                </button>
+            </li>
+            @endcan
+            @can('leads:activities:view')
+            <li class="nav-item">
+                <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#assignment-history" aria-controls="assignment-history" aria-selected="false">
+                    <i class='bx bx-user-check'></i> Assignment History
                 </button>
             </li>
             <li class="nav-item">
@@ -82,69 +99,200 @@
                     <i class='bx bx-list-ul'></i> Activities
                 </button>
             </li>
+            @endcan
+            @can('leads:notes:view')
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#notes" aria-controls="notes" aria-selected="false">
                     <i class='bx bx-note'></i> Notes
                 </button>
             </li>
+            @endcan
+            @can('leads:tasks:view')
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#tasks" aria-controls="tasks" aria-selected="false">
                     <i class='bx bx-task'></i> Tasks
                 </button>
             </li>
+            @endcan
+            @can('leads:reminders:view')
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#reminders" aria-controls="reminders" aria-selected="false">
                     <i class='bx bx-bell'></i> Reminders
                 </button>
             </li>
+            @endcan
+            @can('leads:tags:view')
             <li class="nav-item">
                 <button type="button" class="nav-link" role="tab" data-bs-toggle="tab" data-bs-target="#tags" aria-controls="tags" aria-selected="false">
                     <i class='bx bx-purchase-tag'></i> Tags
                 </button>
             </li>
+            @endcan
         </ul>
 
         <div class="tab-content mt-3">
-            <!-- Profile Tab -->
+            @can('leads:view')
             <div class="tab-pane fade show active" id="profile" role="tabpanel">
                 @include('lead.partials.profile')
             </div>
-
-            <!-- Attachments Tab -->
+            @endcan
+            @can('leads:attachments:view')
             <div class="tab-pane fade" id="attachments" role="tabpanel">
                 @include('lead.partials.attachments')
             </div>
-
-            <!-- Calls Tab -->
+            @endcan
+            @can('leads:calls:view')
             <div class="tab-pane fade" id="calls" role="tabpanel">
                 @include('lead.partials.calls')
             </div>
-
-            <!-- Activities Tab -->
+            @endcan
+            @can('leads:activities:view')
+            <div class="tab-pane fade" id="assignment-history" role="tabpanel">
+                @include('lead.partials.assignment-history')
+            </div>
             <div class="tab-pane fade" id="activities" role="tabpanel">
                 @include('lead.partials.activities')
             </div>
-
-            <!-- Notes Tab -->
+            @endcan
+            @can('leads:notes:view')
             <div class="tab-pane fade" id="notes" role="tabpanel">
                 @include('lead.partials.notes')
             </div>
-
-            <!-- Tasks Tab -->
+            @endcan
+            @can('leads:tasks:view')
             <div class="tab-pane fade" id="tasks" role="tabpanel">
                 @include('lead.partials.tasks')
             </div>
-
-            <!-- Reminders Tab -->
+            @endcan
+            @can('leads:reminders:view')
             <div class="tab-pane fade" id="reminders" role="tabpanel">
                 @include('lead.partials.reminders')
             </div>
-
-            <!-- Tags Tab -->
+            @endcan
+            @can('leads:tags:view')
             <div class="tab-pane fade" id="tags" role="tabpanel">
                 @include('lead.partials.tags')
             </div>
+            @endcan
         </div>
     </div>
 </div>
+
+@can('leads:assign')
+@include('lead.partials.assign-modal', ['companies' => $companies ?? collect()])
+@endcan
+@endsection
+
+@section('page-script')
+<script>
+$(document).ready(function() {
+    $('.assign-lead-btn').on('click', function() {
+        const leadId = $(this).data('lead-id');
+        const leadCompanyId = $(this).data('lead-company-id') || '';
+        const leadLocationId = $(this).data('lead-location-id') || '';
+        if (!leadId) return;
+        $('#assignLeadId').val(leadId);
+        $('#assignModalError').addClass('d-none').text('');
+        $('#assignModalNoCompany').addClass('d-none');
+        $('#assignLocationId').html('<option value="">Select Location first</option>').prop('disabled', true);
+        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignSubmitBtn').prop('disabled', true);
+
+        if (leadCompanyId) {
+            $('#assignCompanyId').val(leadCompanyId);
+            $('#assignCompanyId').trigger('change');
+            if (leadLocationId) {
+                setTimeout(function() {
+                    $('#assignLocationId').val(leadLocationId).trigger('change');
+                }, 400);
+            }
+        } else {
+            $('#assignCompanyId').val('');
+            $('#assignModalNoCompany').removeClass('d-none');
+        }
+        new bootstrap.Modal(document.getElementById('assignLeadModal')).show();
+    });
+
+    $('#assignCompanyId').on('change', function() {
+        $('#assignModalNoCompany').addClass('d-none');
+        $('#assignModalError').addClass('d-none');
+        const companyId = $(this).val();
+        $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', !companyId);
+        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignSubmitBtn').prop('disabled', true);
+        if (companyId) {
+            $('#assignLocationId').html('<option value="">Loading...</option>');
+            $.get('{{ url("leads/ajax/locations") }}/' + companyId, function(data) {
+                $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', false);
+                data.forEach(function(loc) {
+                    $('#assignLocationId').append('<option value="' + loc.id + '">' + loc.name + (loc.state ? ', ' + loc.state : '') + '</option>');
+                });
+            }).fail(function() {
+                $('#assignLocationId').html('<option value="">Error loading locations</option>');
+            });
+        }
+    });
+
+    $('#assignLocationId').on('change', function() {
+        const locationId = $(this).val();
+        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', !locationId);
+        $('#assignSubmitBtn').prop('disabled', true);
+        if (locationId) {
+            $('#assignAssignedTo').html('<option value="">Loading...</option>');
+            $.get('{{ url("leads/ajax/sales-consultants") }}/' + locationId, function(data) {
+                $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', false);
+                data.forEach(function(c) {
+                    $('#assignAssignedTo').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
+                });
+            }).fail(function() {
+                $('#assignAssignedTo').html('<option value="">Error loading sales persons</option>');
+            });
+        }
+    });
+
+    $('#assignLocationId, #assignAssignedTo').on('change', function() {
+        const ok = $('#assignCompanyId').val() && $('#assignLocationId').val() && $('#assignAssignedTo').val();
+        $('#assignSubmitBtn').prop('disabled', !ok);
+    });
+
+    $('#assignSubmitBtn').on('click', function() {
+        const leadId = $('#assignLeadId').val();
+        const companyId = $('#assignCompanyId').val();
+        const locationId = $('#assignLocationId').val();
+        const assignedTo = $('#assignAssignedTo').val();
+        if (!companyId) {
+            $('#assignModalError').text('Please select a company.').removeClass('d-none');
+            return;
+        }
+        if (!leadId || !locationId || !assignedTo) return;
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+        $('#assignModalError').addClass('d-none');
+        $.ajax({
+            url: '{{ url("leads") }}/' + leadId + '/assign',
+            type: 'POST',
+            data: {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                company_id: companyId,
+                location_id: locationId,
+                assigned_to: assignedTo
+            },
+            success: function(res) {
+                if (res.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('assignLeadModal')).hide();
+                    window.location.reload();
+                } else {
+                    $('#assignModalError').text(res.message || 'Assign failed').removeClass('d-none');
+                    $btn.prop('disabled', false);
+                }
+            },
+            error: function(xhr) {
+                const msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to assign. Please try again.';
+                $('#assignModalError').text(msg).removeClass('d-none');
+                $btn.prop('disabled', false);
+            }
+        });
+    });
+});
+</script>
 @endsection

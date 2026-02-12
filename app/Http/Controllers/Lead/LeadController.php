@@ -24,6 +24,7 @@ use App\Models\State;
 use App\Models\District;
 use App\Models\City;
 use App\Models\User;
+use App\Models\Employee;
 use App\Models\StatusSource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -43,8 +44,9 @@ class LeadController extends Controller
             $leadTypes = LeadType::all();
             $leadSources = LeadSource::all();
             $leadStatuses = LeadStatus::all();
+            $companies = Company::active()->get();
 
-            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses'));
+            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses', 'companies'));
         } catch (Exception $e) {
             Log::error('Error loading leads index: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Unable to load leads. Please try again later.');
@@ -63,6 +65,7 @@ class LeadController extends Controller
                 'leadStatus',
                 'leadResponse.leadStatus',
                 'creator',
+                'assignedUser',
                 'location',
                 'company'
             ]);
@@ -210,7 +213,7 @@ class LeadController extends Controller
                 'location_id' => 'nullable|exists:dealer_locations,id',
                 'assigned_to' => 'nullable|exists:users,id',
                 'additional_comments' => 'nullable|string',
-                'status' => 'required|in:active,inactive',
+                'status' => 'required|in:active,inactive,closed',
             ]);
 
             DB::beginTransaction();
@@ -275,7 +278,9 @@ class LeadController extends Controller
                 'leadStatus',
                 'leadResponse.leadStatus',
                 'creator',
+                'assignedUser',
                 'company',
+                'location',
                 'attachments.uploader',
                 'calls.creator',
                 'calls.responseMaster.leadStatus',
@@ -288,7 +293,9 @@ class LeadController extends Controller
                 'tags.creator'
             ]);
 
-            return view('lead.show', compact('lead'));
+            $companies = Company::active()->get();
+
+            return view('lead.show', compact('lead', 'companies'));
         } catch (Exception $e) {
             Log::error('Error loading lead details: ' . $e->getMessage());
             return redirect()->route('leads.index')->with('error', 'Unable to load lead details. Please try again later.');
@@ -325,8 +332,8 @@ class LeadController extends Controller
             $locations = $lead->company_id ? DealerLocation::where('company_id', $lead->company_id)->get() : collect();
 
 
-            // Load sales consultants if location is selected
-            $salesConsultants = $lead->location_id ? User::whereJsonContains('dealer_location_id', $lead->location_id)->get() : collect();
+            // Load sales consultants if location is selected (super admin: all; others: reporting persons only)
+            $salesConsultants = $lead->location_id ? $this->getSalesConsultantsForLocation($lead->location_id) : collect();
 
             // Occupation types (static array)
             $occupationTypes = [
@@ -428,7 +435,7 @@ class LeadController extends Controller
                 'location_id' => 'nullable|exists:dealer_locations,id',
                 'assigned_to' => 'nullable|exists:users,id',
                 'additional_comments' => 'nullable|string',
-                'status' => 'required|in:active,inactive',
+                'status' => 'required|in:active,inactive,closed',
             ]);
 
             DB::beginTransaction();
@@ -499,7 +506,106 @@ class LeadController extends Controller
         }
     }
 
-    // (Quick assign handler removed; assignment is done via Edit page under permissions)
+    /**
+     * Assign lead to a sales person (company, location, assigned_to).
+     * Maintains assignment history via LeadActivity.
+     */
+    public function assign(Request $request, Lead $lead)
+    {
+        try {
+            $validated = $request->validate([
+                'company_id'   => 'required|exists:companies,id',
+                'location_id'  => 'required|exists:dealer_locations,id',
+                'assigned_to'  => 'required|exists:users,id',
+            ]);
+
+            // Verify location belongs to company
+            $location = DealerLocation::findOrFail($validated['location_id']);
+            if ($location->company_id != $validated['company_id']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected location does not belong to the chosen company.',
+                ], 422);
+            }
+
+            // Verify assigned user is allowed (at location; super admin can assign to any, others only to reporting persons)
+            // Use Employee model for location and reporting validation
+            $assignedEmployee = Employee::where('user_id', $validated['assigned_to'])->first();
+            if (!$assignedEmployee) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected sales person has no employee record.',
+                ], 422);
+            }
+            $empLocations = is_array($assignedEmployee->dealer_location_id) ? $assignedEmployee->dealer_location_id : [];
+            if (!in_array((int)$validated['location_id'], array_map('intval', $empLocations))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected sales person is not assigned to this location.',
+                ], 422);
+            }
+            if (!Auth::user()->hasRole('superadmin')) {
+                $currentEmployeeId = Auth::user()->employee?->id;
+                if ($currentEmployeeId === null) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'You cannot assign leads (no employee record).',
+                    ], 403);
+                }
+                $reportingTo = is_array($assignedEmployee->reporting_to) ? $assignedEmployee->reporting_to : [];
+                $reportingToIds = array_map('intval', $reportingTo);
+                if (!in_array((int)$currentEmployeeId, $reportingToIds)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'You can only assign leads to your direct reports.',
+                    ], 403);
+                }
+            }
+
+            $oldAssignedTo = $lead->assigned_to;
+            $oldAssignedUser = $oldAssignedTo ? User::find($oldAssignedTo) : null;
+            $newAssignedUser = User::findOrFail($validated['assigned_to']);
+
+            $lead->update([
+                'company_id'  => $validated['company_id'],
+                'location_id' => $validated['location_id'],
+                'assigned_to' => $validated['assigned_to'],
+            ]);
+
+            $fromName = $oldAssignedUser ? $oldAssignedUser->name : 'Unassigned';
+            $description = sprintf(
+                'Assigned from %s to %s by %s',
+                $fromName,
+                $newAssignedUser->name,
+                Auth::user()->name
+            );
+
+            $lead->activities()->create([
+                'activity_type' => 'lead_assigned',
+                'title'         => 'Lead assigned to ' . $newAssignedUser->name,
+                'description'   => $description,
+                'activity_date' => now(),
+                'created_by'    => Auth::id(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Lead assigned successfully.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors'  => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            Log::error('Error assigning lead: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to assign lead. Please try again.',
+            ], 500);
+        }
+    }
 
     // ============================================
     // AJAX Endpoints for Cascading Dropdowns
@@ -649,21 +755,49 @@ class LeadController extends Controller
     }
 
     /**
-     * Get sales consultants by location ID
+     * Get sales consultants by location ID.
+     * Super admin sees all employees at location; others see only their reporting persons (direct reports).
      */
     public function getSalesConsultants($locationId)
     {
         try {
-            $salesConsultants = User::whereJsonContains('dealer_location_id', (int)$locationId)
-                ->where('is_user', true)
-                ->where('employee_status', 'active')
-                ->get(['id', 'name', 'email']);
-
+            $salesConsultants = $this->getSalesConsultantsForLocation($locationId);
             return response()->json($salesConsultants);
         } catch (Exception $e) {
             Log::error('Error fetching sales consultants: ' . $e->getMessage());
             return response()->json(['error' => 'Unable to load sales consultants'], 500);
         }
+    }
+
+    /**
+     * Get sales consultants collection for a location (shared logic for edit page and AJAX).
+     * Fetches from Employee model (filtered by location), returns user id/name/email for lead assignment.
+     */
+    private function getSalesConsultantsForLocation($locationId)
+    {
+        // dealer_location_id and reporting_to are stored as JSON arrays of integers e.g. [1, 6]
+        $query = Employee::whereJsonContains('dealer_location_id', (int)$locationId)
+            ->where('is_user', 'yes')
+            ->where('employee_status', 'active');
+
+        if (!Auth::user()->hasRole('superadmin')) {
+            $currentEmployeeId = Auth::user()->employee?->id;
+            if ($currentEmployeeId !== null) {
+                $query->whereJsonContains('reporting_to', (int)$currentEmployeeId);
+            } else {
+                return collect(); // No employee record: non-superadmin sees no consultants
+            }
+        }
+
+        return $query->with('user')
+            ->get()
+            ->filter(fn($e) => $e->user)
+            ->map(fn($e) => (object)[
+                'id'    => $e->user_id,
+                'name'  => $e->user->name,
+                'email' => $e->user->email ?? '',
+            ])
+            ->values();
     }
 
     /**

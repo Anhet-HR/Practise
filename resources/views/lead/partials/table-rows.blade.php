@@ -24,6 +24,7 @@
         <td>{{ $lead->company?->name ?? '-' }}</td>
         <td>{{ $lead->city ?? '-' }}</td>
         <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
+        <td>{{ $lead->assignedUser?->name ?? '-' }}</td>
         <td>
             @if($lead->status === 'closed')
                 <span class="badge bg-label-danger">Closed</span>
@@ -49,7 +50,9 @@
                     <a class="dropdown-item" href="{{ route('leads.edit', $lead->id) }}">
                         <i class='bx bx-edit me-1'></i> Edit
                     </a>
-                    <a class="dropdown-item" href="{{ route('leads.edit', $lead->id) }}#assignment">
+                    @endcan
+                    @can('leads:assign')
+                    <a class="dropdown-item assign-lead-btn" href="javascript:void(0)" data-lead-id="{{ $lead->id }}" data-lead-company-id="{{ $lead->company_id ?? '' }}" data-lead-location-id="{{ $lead->location_id ?? '' }}">
                         <i class='bx bx-user-check me-1'></i> Assign to Sales Person
                     </a>
                     @endcan
@@ -68,6 +71,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="11" class="text-center">No leads found</td>
+        <td colspan="12" class="text-center">No leads found</td>
     </tr>
 @endforelse

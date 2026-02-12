@@ -1,8 +1,10 @@
+@can('leads:reminders:create')
 <div class="mb-3">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addReminderModal">
         <i class='bx bx-plus'></i> Add Reminder
     </button>
 </div>
+@endcan
 
 <div id="reminders-list-container">
     <div class="table-responsive">
@@ -28,6 +30,7 @@
                             </span>
                         </td>
                         <td>
+                            @can('leads:reminders:delete')
                             <form action="{{ route('leads.reminders.destroy', $reminder->id) }}" method="POST" class="d-inline">
                                 @csrf
                                 @method('DELETE')
@@ -35,6 +38,7 @@
                                     <i class='bx bx-trash'></i>
                                 </button>
                             </form>
+                            @endcan
                         </td>
                     </tr>
                 @empty
@@ -47,6 +51,7 @@
     </div>
 </div>
 
+@can('leads:reminders:create')
 <!-- Add Reminder Modal -->
 <div class="modal fade" id="addReminderModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -82,6 +87,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 @push('page-scripts')
 <script>
@@ -89,21 +95,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const reminderForm = document.getElementById('reminderForm');
     const saveBtn = document.getElementById('saveReminderBtn');
     const modal = new bootstrap.Modal(document.getElementById('addReminderModal'));
-    
+
     if (reminderForm) {
         reminderForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             // Show loader
             const btnText = saveBtn.querySelector('.btn-text');
             const spinner = saveBtn.querySelector('.spinner-border');
             btnText.classList.add('d-none');
             spinner.classList.remove('d-none');
             saveBtn.disabled = true;
-            
+
             // Get form data
             const formData = new FormData(this);
-            
+
             // Submit via AJAX
             fetch(this.action, {
                 method: 'POST',
@@ -117,10 +123,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Close modal
                     modal.hide();
-                    
+
                     // Reset form
                     reminderForm.reset();
-                    
+
                     // Refresh only the reminders list
                     fetch(window.location.href)
                         .then(response => response.text())

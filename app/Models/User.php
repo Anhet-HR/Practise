@@ -78,6 +78,37 @@ class User extends Authenticatable
         'left_date'          => 'date',
     ];
 
+    /**
+     * Ensure array IDs are stored as integers in JSON.
+     */
+    protected function ensureArrayOfInts($value): array
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+        return array_values(array_map('intval', (array) $value));
+    }
+
+    public function setDepartmentIdAttribute($value)
+    {
+        $this->attributes['department_id'] = json_encode($this->ensureArrayOfInts($value));
+    }
+
+    public function setDealerLocationIdAttribute($value)
+    {
+        $this->attributes['dealer_location_id'] = json_encode($this->ensureArrayOfInts($value));
+    }
+
+    public function setSubsegmentIdAttribute($value)
+    {
+        $this->attributes['subsegment_id'] = json_encode($this->ensureArrayOfInts($value));
+    }
+
+    public function setReportingToAttribute($value)
+    {
+        $this->attributes['reporting_to'] = json_encode($this->ensureArrayOfInts($value));
+    }
+
     /* ===========================
        RELATIONSHIPS
        =========================== */

@@ -16,11 +16,13 @@ class LeadCall extends Model
         'message',
         'lead_response',
         'likely_purchase',
+        'next_follow_up_date',
         'created_by',
     ];
 
     protected $casts = [
         'call_date' => 'date',
+        'next_follow_up_date' => 'date',
     ];
 
     public function lead()

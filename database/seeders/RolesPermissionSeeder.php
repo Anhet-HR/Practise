@@ -9,66 +9,313 @@ use App\Models\User;
 
 class RolesPermissionSeeder extends Seeder
 {
-    public function run(): void
-    {
-        $guard = 'web';
+  public function run(): void
+  {
+    $guard = 'web';
 
-        /**
-         * 🔹 Step 1: Define permissions (based on your routes)
-         */
-        $permissions = [
-            'roles:view', 'roles:create', 'roles:edit', 'roles:delete',
-            'permissions:view', 'permissions:create', 'permissions:edit', 'permissions:delete',
-            'users:view', 'users:create', 'users:edit', 'users:delete',
-            
-            // Lead Management Permissions
-            'leads:view', 'leads:create', 'leads:edit', 'leads:delete',
-        ];
+    /**
+     * 🔹 Step 1: Define permissions (based on routes and modules)
+     */
+    $permissions = [
+      // Roles & Permissions
+      'roles:view',
+      'roles:create',
+      'roles:edit',
+      'roles:delete',
+      'permissions:view',
+      'permissions:create',
+      'permissions:edit',
+      'permissions:delete',
+      'users:view',
+      'users:create',
+      'users:edit',
+      'users:delete',
 
-        /**
-         * 🔹 Step 2: Create permissions
-         */
-        foreach ($permissions as $permission) {
-            Permission::firstOrCreate([
-                'name' => $permission,
-                'guard_name' => $guard
-            ]);
-        }
+      // Companies
+      'companies:view',
+      'companies:create',
+      'companies:edit',
+      'companies:delete',
 
-        /**
-         * 🔹 Step 3: Create roles
-         */
-        $superAdmin = Role::firstOrCreate([
-            'name' => 'superadmin',
-            'guard_name' => $guard
-        ]);
+      // Dealer Locations
+      'dealer-locations:view',
+      'dealer-locations:create',
+      'dealer-locations:edit',
+      'dealer-locations:delete',
 
-        $admin = Role::firstOrCreate([
-            'name' => 'admin',
-            'guard_name' => $guard
-        ]);
+      // Segments
+      'segments:view',
+      'segments:create',
+      'segments:edit',
+      'segments:delete',
+      'segments:checkcode',
 
-        /**
-         * 🔹 Step 4: Assign permissions to roles
-         */
+      // Masters: Transmissions, Fuel Types, Colours
+      'transmissions:view',
+      'transmissions:create',
+      'transmissions:edit',
+      'transmissions:delete',
+      'fuel-types:view',
+      'fuel-types:create',
+      'fuel-types:edit',
+      'fuel-types:delete',
+      'colours:view',
+      'colours:create',
+      'colours:edit',
+      'colours:delete',
 
-        // Superadmin → ALL permissions
-        $superAdmin->syncPermissions(Permission::all());
+      // Vehicle Models, Variants
+      'vehicle-models:view',
+      'vehicle-models:create',
+      'vehicle-models:edit',
+      'vehicle-models:delete',
+      'variants:view',
+      'variants:create',
+      'variants:edit',
+      'variants:delete',
 
-        // Admin → Limited permissions
-        $admin->syncPermissions([
-            'roles:view',
-            'users:view',
-            'users:create',
-            'users:edit',
-        ]);
+      // Enquiry Types, Makes, Brand Models
+      'enquiry-types:view',
+      'enquiry-types:create',
+      'enquiry-types:edit',
+      'enquiry-types:delete',
+      'makes:view',
+      'makes:create',
+      'makes:edit',
+      'makes:delete',
+      'brand-models:view',
+      'brand-models:create',
+      'brand-models:edit',
+      'brand-models:delete',
 
-        /**
-         * 🔹 Step 5: Assign superadmin role to first user
-         */
-        $user = User::find(1);
-        if ($user) {
-            $user->assignRole($superAdmin);
-        }
+      // Lead Masters
+      'lead-types:view',
+      'lead-types:create',
+      'lead-types:edit',
+      'lead-types:delete',
+      'lead-statuses:view',
+      'lead-statuses:create',
+      'lead-statuses:edit',
+      'lead-statuses:delete',
+      'lead-sources:view',
+      'lead-sources:create',
+      'lead-sources:edit',
+      'lead-sources:delete',
+      'status-sources:view',
+      'status-sources:create',
+      'status-sources:edit',
+      'status-sources:delete',
+
+      // Designation, Department, Subsegments
+      'designation:view',
+      'designation:create',
+      'designation:edit',
+      'designation:delete',
+      'designation:status',
+      'department:view',
+      'department:create',
+      'department:edit',
+      'department:delete',
+      'department:status',
+      'subsegments:view',
+      'subsegments:create',
+      'subsegments:edit',
+      'subsegments:delete',
+      'subsegments:status',
+
+      // Employee
+      'employee:view',
+      'employee:create',
+      'employee:edit',
+
+      // Lead Management
+      'leads:view',
+      'leads:create',
+      'leads:edit',
+      'leads:delete',
+      'leads:assign',
+      'leads:attachments:view',
+      'leads:attachments:create',
+      'leads:attachments:delete',
+      'leads:calls:view',
+      'leads:calls:create',
+      'leads:calls:delete',
+      'leads:activities:view',
+      'leads:notes:view',
+      'leads:notes:create',
+      'leads:notes:delete',
+      'leads:tasks:view',
+      'leads:tasks:create',
+      'leads:tasks:delete',
+      'leads:reminders:view',
+      'leads:reminders:create',
+      'leads:reminders:delete',
+      'leads:tags:view',
+      'leads:tags:create',
+      'leads:tags:delete',
+    ];
+
+    /**
+     * 🔹 Step 2: Create permissions
+     */
+    foreach ($permissions as $permission) {
+      Permission::firstOrCreate([
+        'name' => $permission,
+        'guard_name' => $guard
+      ]);
     }
+
+    /**
+     * 🔹 Step 3: Create roles
+     */
+    $superAdmin = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => $guard]);
+    $admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => $guard]);
+    $manager = Role::firstOrCreate(['name' => 'manager', 'guard_name' => $guard]);
+    $salesConsultant = Role::firstOrCreate(['name' => 'sales-consultant', 'guard_name' => $guard]);
+    $viewer = Role::firstOrCreate(['name' => 'viewer', 'guard_name' => $guard]);
+
+    /**
+     * 🔹 Step 4: Assign permissions to roles
+     */
+
+    // Superadmin → ALL permissions
+    $superAdmin->syncPermissions(Permission::all());
+
+    // Admin → User & role management, companies, locations, masters
+    $admin->syncPermissions([
+      'roles:view',
+      'roles:create',
+      'roles:edit',
+      'permissions:view',
+      'users:view',
+      'users:create',
+      'users:edit',
+      'companies:view',
+      'companies:create',
+      'companies:edit',
+      'dealer-locations:view',
+      'dealer-locations:create',
+      'dealer-locations:edit',
+      'segments:view',
+      'segments:create',
+      'segments:edit',
+      'designation:view',
+      'designation:create',
+      'designation:edit',
+      'department:view',
+      'department:create',
+      'department:edit',
+      'subsegments:view',
+      'subsegments:create',
+      'subsegments:edit',
+      'employee:view',
+      'employee:create',
+      'employee:edit',
+      'leads:view',
+      'leads:create',
+      'leads:edit',
+      'leads:assign',
+      'leads:attachments:view',
+      'leads:attachments:create',
+      'leads:attachments:delete',
+      'leads:calls:view',
+      'leads:calls:create',
+      'leads:calls:delete',
+      'leads:activities:view',
+      'leads:notes:view',
+      'leads:notes:create',
+      'leads:notes:delete',
+      'leads:tasks:view',
+      'leads:tasks:create',
+      'leads:tasks:delete',
+      'leads:reminders:view',
+      'leads:reminders:create',
+      'leads:reminders:delete',
+      'leads:tags:view',
+      'leads:tags:create',
+      'leads:tags:delete',
+    ]);
+
+    // Manager → Lead management, employee view, companies/locations view
+    $manager->syncPermissions([
+      'companies:view',
+      'dealer-locations:view',
+      'employee:view',
+      'leads:view',
+      'leads:create',
+      'leads:edit',
+      'leads:assign',
+      'leads:attachments:view',
+      'leads:attachments:create',
+      'leads:attachments:delete',
+      'leads:calls:view',
+      'leads:calls:create',
+      'leads:calls:delete',
+      'leads:activities:view',
+      'leads:notes:view',
+      'leads:notes:create',
+      'leads:notes:delete',
+      'leads:tasks:view',
+      'leads:tasks:create',
+      'leads:tasks:delete',
+      'leads:reminders:view',
+      'leads:reminders:create',
+      'leads:reminders:delete',
+      'leads:tags:view',
+      'leads:tags:create',
+      'leads:tags:delete',
+    ]);
+
+    // Sales Consultant → Full lead management (own leads), no assign, no employee edit
+    $salesConsultant->syncPermissions([
+      'companies:view',
+      'dealer-locations:view',
+      'employee:view',
+      'leads:view',
+      'leads:create',
+      'leads:edit',
+      'leads:attachments:view',
+      'leads:attachments:create',
+      'leads:attachments:delete',
+      'leads:calls:view',
+      'leads:calls:create',
+      'leads:calls:delete',
+      'leads:activities:view',
+      'leads:notes:view',
+      'leads:notes:create',
+      'leads:notes:delete',
+      'leads:tasks:view',
+      'leads:tasks:create',
+      'leads:tasks:delete',
+      'leads:reminders:view',
+      'leads:reminders:create',
+      'leads:reminders:delete',
+      'leads:tags:view',
+      'leads:tags:create',
+      'leads:tags:delete',
+    ]);
+
+    // Viewer → Read-only access
+    $viewer->syncPermissions([
+      'companies:view',
+      'dealer-locations:view',
+      'employee:view',
+      'leads:view',
+      'leads:attachments:view',
+      'leads:calls:view',
+      'leads:activities:view',
+      'leads:notes:view',
+      'leads:tasks:view',
+      'leads:reminders:view',
+      'leads:tags:view',
+    ]);
+
+    /**
+     * 🔹 Step 5: Assign superadmin role to first user
+     */
+    $user = User::find(1);
+    if ($user) {
+      $user->assignRole($superAdmin);
+    }
+  }
 }

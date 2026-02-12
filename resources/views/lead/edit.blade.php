@@ -370,8 +370,12 @@
                                         <div class="row g-3">
                                             <div class="col-md-6">
                                                 <label class="form-label">Year Model</label>
-                                                <input type="number" name="exchange_manufacture_year" class="form-control @error('exchange_manufacture_year') is-invalid @enderror"
-                                                       value="{{ old('exchange_manufacture_year', $lead->exchange_manufacture_year) }}" min="1900" max="{{ date('Y') + 1 }}" placeholder="Enter year">
+                                                <select name="exchange_manufacture_year" class="form-select @error('exchange_manufacture_year') is-invalid @enderror">
+                                                    <option value="">Select Year</option>
+                                                    @for($year = date('Y') + 1; $year >= 1980; $year--)
+                                                        <option value="{{ $year }}" {{ old('exchange_manufacture_year', $lead->exchange_manufacture_year) == $year ? 'selected' : '' }}>{{ $year }}</option>
+                                                    @endfor
+                                                </select>
                                                 @error('exchange_manufacture_year')
                                                     <div class="invalid-feedback">{{ $message }}</div>
                                                 @enderror
@@ -532,6 +536,7 @@
                                     {{-- "Inactive" is used as Draft for leads so users can submit later --}}
                                     <option value="inactive" {{ old('status', $lead->status) == 'inactive' ? 'selected' : '' }}>Draft</option>
                                     <option value="active" {{ old('status', $lead->status) == 'active' ? 'selected' : '' }}>Active</option>
+                                    <option value="closed" {{ old('status', $lead->status) == 'closed' ? 'selected' : '' }}>Closed</option>
                                 </select>
                                 @error('status')
                                     <div class="invalid-feedback">{{ $message }}</div>

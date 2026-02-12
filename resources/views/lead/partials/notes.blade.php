@@ -1,3 +1,4 @@
+@can('leads:notes:create')
 <div class="mb-3">
     <form action="{{ route('leads.notes.store', $lead->id) }}" method="POST" id="addNoteForm">
         @csrf
@@ -10,27 +11,28 @@
         </button>
     </form>
 </div>
+@endcan
 
 @push('page-scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const noteForm = document.getElementById('addNoteForm');
     const addBtn = document.getElementById('addNoteBtn');
-    
+
     if (noteForm) {
         noteForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             // Show loader
             const btnText = addBtn.querySelector('.btn-text');
             const spinner = addBtn.querySelector('.spinner-border');
             btnText.classList.add('d-none');
             spinner.classList.remove('d-none');
             addBtn.disabled = true;
-            
+
             // Get form data
             const formData = new FormData(this);
-            
+
             // Submit via AJAX
             fetch(this.action, {
                 method: 'POST',
@@ -44,7 +46,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Reset form
                     noteForm.reset();
-                    
+
                     // Refresh only the notes list
                     fetch(window.location.href)
                         .then(response => response.text())
@@ -92,12 +94,15 @@ document.addEventListener('DOMContentLoaded', function() {
                         </small>
                     </div>
                     <div class="d-flex gap-1">
+                        @can('leads:notes:create')
                         <form action="{{ route('leads.notes.toggle-pin', $note->id) }}" method="POST" class="d-inline">
                             @csrf
                             <button type="submit" class="btn btn-sm btn-outline-warning" title="{{ $note->is_pinned ? 'Unpin' : 'Pin' }}">
                                 <i class='bx bx-pin'></i>
                             </button>
                         </form>
+                        @endcan
+                        @can('leads:notes:delete')
                         <form action="{{ route('leads.notes.destroy', $note->id) }}" method="POST" class="d-inline">
                             @csrf
                             @method('DELETE')
@@ -105,6 +110,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <i class='bx bx-trash'></i>
                             </button>
                         </form>
+                        @endcan
                     </div>
                 </div>
             </div>
