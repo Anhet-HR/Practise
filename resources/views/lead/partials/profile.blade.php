@@ -94,6 +94,25 @@
                 <td class="fw-bold">Next Follow Up:</td>
                 <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
             </tr>
+            <tr>
+                <td class="fw-bold">Sales Consultant:</td>
+                <td>
+                    @if($lead->assignedUser)
+                        {{ $lead->assignedUser->name }}
+                        @if($lead->assignedUser->email)
+                            <small class="text-muted">({{ $lead->assignedUser->email }})</small>
+                        @endif
+                    @else
+                        <span class="text-muted">Unassigned</span>
+                    @endif
+                </td>
+            </tr>
+            @if($lead->location)
+            <tr>
+                <td class="fw-bold">Location:</td>
+                <td>{{ $lead->location->name ?? '-' }}</td>
+            </tr>
+            @endif
         </table>
     </div>
 

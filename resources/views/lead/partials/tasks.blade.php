@@ -1,8 +1,10 @@
+@can('leads:tasks:create')
 <div class="mb-3">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addTaskModal">
         <i class='bx bx-plus'></i> Add Task
     </button>
 </div>
+@endcan
 
 <div id="tasks-list-container">
     <div class="table-responsive">
@@ -34,6 +36,7 @@
                         </span>
                     </td>
                     <td>
+                        @can('leads:tasks:delete')
                         <form action="{{ route('leads.tasks.destroy', $task->id) }}" method="POST" class="d-inline">
                             @csrf
                             @method('DELETE')
@@ -41,6 +44,7 @@
                                 <i class='bx bx-trash'></i>
                             </button>
                         </form>
+                        @endcan
                     </td>
                 </tr>
             @empty
@@ -53,6 +57,7 @@
     </div>
 </div>
 
+@can('leads:tasks:create')
 <!-- Add Task Modal -->
 <div class="modal fade" id="addTaskModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -104,6 +109,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 @push('page-scripts')
 <script>
@@ -111,21 +117,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const taskForm = document.getElementById('taskForm');
     const saveBtn = document.getElementById('saveTaskBtn');
     const modal = new bootstrap.Modal(document.getElementById('addTaskModal'));
-    
+
     if (taskForm) {
         taskForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             // Show loader
             const btnText = saveBtn.querySelector('.btn-text');
             const spinner = saveBtn.querySelector('.spinner-border');
             btnText.classList.add('d-none');
             spinner.classList.remove('d-none');
             saveBtn.disabled = true;
-            
+
             // Get form data
             const formData = new FormData(this);
-            
+
             // Submit via AJAX
             fetch(this.action, {
                 method: 'POST',
@@ -139,10 +145,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Close modal
                     modal.hide();
-                    
+
                     // Reset form
                     taskForm.reset();
-                    
+
                     // Refresh only the tasks list
                     fetch(window.location.href)
                         .then(response => response.text())

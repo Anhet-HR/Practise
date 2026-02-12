@@ -647,6 +647,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('employee')->name('employee.')->group(function () {
 
+        Route::post('/data', [EmployeeController::class, 'getData'])
+            ->name('data')
+            ->middleware('permission:employee:view');
+
         Route::get('/', [EmployeeController::class, 'index'])
             ->name('index')
             ->middleware('permission:employee:view');
@@ -658,6 +662,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/', [EmployeeController::class, 'store'])
             ->name('store')
             ->middleware('permission:employee:create');
+
+        Route::get('/ajax/employees-by-company/{company}', [EmployeeController::class, 'employeesByCompany'])
+            ->name('employeesByCompany')
+            ->middleware('permission:employee:view');
 
         Route::get('/{employee}/edit', [EmployeeController::class, 'edit'])
             ->name('edit')
@@ -707,47 +715,48 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{lead}/edit', [LeadController::class, 'edit'])->name('edit')->middleware('permission:leads:edit');
         Route::put('/{lead}', [LeadController::class, 'update'])->name('update')->middleware('permission:leads:edit');
         Route::delete('/{lead}', [LeadController::class, 'destroy'])->name('destroy')->middleware('permission:leads:delete');
+        Route::post('/{lead}/assign', [LeadController::class, 'assign'])->name('assign')->middleware('permission:leads:edit');
 
         // Attachments
-        Route::post('/{lead}/attachments', [LeadAttachmentController::class, 'store'])->name('attachments.store');
-        Route::get('/attachments/{attachment}/download', [LeadAttachmentController::class, 'download'])->name('attachments.download');
-        Route::delete('/attachments/{attachment}', [LeadAttachmentController::class, 'destroy'])->name('attachments.destroy');
+        Route::post('/{lead}/attachments', [LeadAttachmentController::class, 'store'])->name('attachments.store')->middleware('permission:leads:attachments:create');
+        Route::get('/attachments/{attachment}/download', [LeadAttachmentController::class, 'download'])->name('attachments.download')->middleware('permission:leads:attachments:view');
+        Route::delete('/attachments/{attachment}', [LeadAttachmentController::class, 'destroy'])->name('attachments.destroy')->middleware('permission:leads:attachments:delete');
 
         // Calls
-        Route::get('/{lead}/calls', [LeadCallController::class, 'index'])->name('calls.index');
-        Route::post('/{lead}/calls', [LeadCallController::class, 'store'])->name('calls.store');
-        Route::put('/calls/{call}', [LeadCallController::class, 'update'])->name('calls.update');
-        Route::delete('/calls/{call}', [LeadCallController::class, 'destroy'])->name('calls.destroy');
+        Route::get('/{lead}/calls', [LeadCallController::class, 'index'])->name('calls.index')->middleware('permission:leads:calls:view');
+        Route::post('/{lead}/calls', [LeadCallController::class, 'store'])->name('calls.store')->middleware('permission:leads:calls:create');
+        Route::put('/calls/{call}', [LeadCallController::class, 'update'])->name('calls.update')->middleware('permission:leads:calls:create');
+        Route::delete('/calls/{call}', [LeadCallController::class, 'destroy'])->name('calls.destroy')->middleware('permission:leads:calls:delete');
 
         // Activities
-        Route::get('/{lead}/activities', [LeadActivityController::class, 'index'])->name('activities.index');
+        Route::get('/{lead}/activities', [LeadActivityController::class, 'index'])->name('activities.index')->middleware('permission:leads:activities:view');
         Route::post('/{lead}/activities', [LeadActivityController::class, 'store'])->name('activities.store');
         Route::delete('/activities/{activity}', [LeadActivityController::class, 'destroy'])->name('activities.destroy');
 
         // Notes
-        Route::get('/{lead}/notes', [LeadNoteController::class, 'index'])->name('notes.index');
-        Route::post('/{lead}/notes', [LeadNoteController::class, 'store'])->name('notes.store');
-        Route::put('/notes/{note}', [LeadNoteController::class, 'update'])->name('notes.update');
-        Route::post('/notes/{note}/toggle-pin', [LeadNoteController::class, 'togglePin'])->name('notes.toggle-pin');
-        Route::delete('/notes/{note}', [LeadNoteController::class, 'destroy'])->name('notes.destroy');
+        Route::get('/{lead}/notes', [LeadNoteController::class, 'index'])->name('notes.index')->middleware('permission:leads:notes:view');
+        Route::post('/{lead}/notes', [LeadNoteController::class, 'store'])->name('notes.store')->middleware('permission:leads:notes:create');
+        Route::put('/notes/{note}', [LeadNoteController::class, 'update'])->name('notes.update')->middleware('permission:leads:notes:create');
+        Route::post('/notes/{note}/toggle-pin', [LeadNoteController::class, 'togglePin'])->name('notes.toggle-pin')->middleware('permission:leads:notes:create');
+        Route::delete('/notes/{note}', [LeadNoteController::class, 'destroy'])->name('notes.destroy')->middleware('permission:leads:notes:delete');
 
         // Tasks
-        Route::get('/{lead}/tasks', [LeadTaskController::class, 'index'])->name('tasks.index');
-        Route::post('/{lead}/tasks', [LeadTaskController::class, 'store'])->name('tasks.store');
-        Route::put('/tasks/{task}', [LeadTaskController::class, 'update'])->name('tasks.update');
-        Route::post('/tasks/{task}/status', [LeadTaskController::class, 'updateStatus'])->name('tasks.update-status');
-        Route::delete('/tasks/{task}', [LeadTaskController::class, 'destroy'])->name('tasks.destroy');
+        Route::get('/{lead}/tasks', [LeadTaskController::class, 'index'])->name('tasks.index')->middleware('permission:leads:tasks:view');
+        Route::post('/{lead}/tasks', [LeadTaskController::class, 'store'])->name('tasks.store')->middleware('permission:leads:tasks:create');
+        Route::put('/tasks/{task}', [LeadTaskController::class, 'update'])->name('tasks.update')->middleware('permission:leads:tasks:create');
+        Route::post('/tasks/{task}/status', [LeadTaskController::class, 'updateStatus'])->name('tasks.update-status')->middleware('permission:leads:tasks:create');
+        Route::delete('/tasks/{task}', [LeadTaskController::class, 'destroy'])->name('tasks.destroy')->middleware('permission:leads:tasks:delete');
 
         // Reminders
-        Route::get('/{lead}/reminders', [LeadReminderController::class, 'index'])->name('reminders.index');
-        Route::post('/{lead}/reminders', [LeadReminderController::class, 'store'])->name('reminders.store');
-        Route::put('/reminders/{reminder}', [LeadReminderController::class, 'update'])->name('reminders.update');
-        Route::delete('/reminders/{reminder}', [LeadReminderController::class, 'destroy'])->name('reminders.destroy');
+        Route::get('/{lead}/reminders', [LeadReminderController::class, 'index'])->name('reminders.index')->middleware('permission:leads:reminders:view');
+        Route::post('/{lead}/reminders', [LeadReminderController::class, 'store'])->name('reminders.store')->middleware('permission:leads:reminders:create');
+        Route::put('/reminders/{reminder}', [LeadReminderController::class, 'update'])->name('reminders.update')->middleware('permission:leads:reminders:create');
+        Route::delete('/reminders/{reminder}', [LeadReminderController::class, 'destroy'])->name('reminders.destroy')->middleware('permission:leads:reminders:delete');
 
         // Tags
-        Route::get('/{lead}/tags', [LeadTagController::class, 'index'])->name('tags.index');
-        Route::post('/{lead}/tags', [LeadTagController::class, 'store'])->name('tags.store');
-        Route::delete('/tags/{tag}', [LeadTagController::class, 'destroy'])->name('tags.destroy');
+        Route::get('/{lead}/tags', [LeadTagController::class, 'index'])->name('tags.index')->middleware('permission:leads:tags:view');
+        Route::post('/{lead}/tags', [LeadTagController::class, 'store'])->name('tags.store')->middleware('permission:leads:tags:create');
+        Route::delete('/tags/{tag}', [LeadTagController::class, 'destroy'])->name('tags.destroy')->middleware('permission:leads:tags:delete');
     });
 
 });

@@ -29,6 +29,7 @@ class LeadCallController extends Controller
             'message' => 'nullable|string',
             'lead_response' => 'nullable|exists:status_sources,id',
             'likely_purchase' => 'nullable|exists:lead_types,likely_purchase',
+            'next_follow_up_date' => 'nullable|date',
         ]);
 
         $validated['created_by'] = Auth::id();
@@ -64,6 +65,7 @@ class LeadCallController extends Controller
             'message' => 'nullable|string',
             'lead_response' => 'nullable|exists:status_sources,id',
             'likely_purchase' => 'nullable|exists:lead_types,likely_purchase',
+            'next_follow_up_date' => 'nullable|date',
         ]);
 
         $call->update($validated);
@@ -118,7 +120,16 @@ class LeadCallController extends Controller
             }
         }
 
-        // === 2) Sync lead_response / lead_status_id from the latest call that has a response ===
+        // === 2) Sync next_follow_up from the latest call that has next_follow_up_date ===
+        $latestNextFollowUpCall = $lead->calls()
+            ->whereNotNull('next_follow_up_date')
+            ->orderBy('call_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->first();
+
+        $lead->next_follow_up = $latestNextFollowUpCall?->next_follow_up_date;
+
+        // === 3) Sync lead_response / lead_status_id from the latest call that has a response ===
         $latestResponseCall = $lead->calls()
             ->whereNotNull('lead_response')
             ->orderBy('call_date', 'desc')

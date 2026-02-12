@@ -72,13 +72,14 @@
                     <th>COMPANY</th>
                     <th>CITY</th>
                     <th>NEXT FOLLOW UP</th>
+                    <th>ASSIGNED TO</th>
                     <th>ACTIVE STATUS</th>
                     <th width="120">ACTION</th>
                 </tr>
             </thead>
             <tbody id="leadsTableBody">
                 <tr>
-                    <td colspan="11" class="text-center">
+                    <td colspan="12" class="text-center">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
@@ -87,11 +88,15 @@
             </tbody>
         </table>
     </div>
-    
+
     <!-- Pagination -->
     <div class="card-footer" id="paginationContainer">
     </div>
 </div>
+
+@can('leads:edit')
+@include('lead.partials.assign-modal', ['companies' => $companies ?? collect()])
+@endcan
 @endsection
 
 @section('page-style')
@@ -128,7 +133,7 @@ function loadLeads(page = 1) {
     // Show loading state
     $('#leadsTableBody').html(`
         <tr>
-            <td colspan="11" class="text-center">
+            <td colspan="12" class="text-center">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Loading...</span>
                 </div>
@@ -148,7 +153,7 @@ function loadLeads(page = 1) {
                 $('#leadsTableBody').html(response.html);
                 $('#paginationContainer').html(response.pagination);
                 currentPage = page;
-                
+
                 // Attach click handlers to pagination links
                 attachPaginationHandlers();
             }
@@ -156,7 +161,7 @@ function loadLeads(page = 1) {
         error: function(xhr) {
             $('#leadsTableBody').html(`
                 <tr>
-                    <td colspan="11" class="text-center text-danger">
+                    <td colspan="12" class="text-center text-danger">
                         Error loading data. Please try again.
                     </td>
                 </tr>
@@ -196,6 +201,125 @@ $(document).ready(function() {
         if (e.which === 13) {
             loadLeads(1);
         }
+    });
+
+    // Assign Lead Modal (delegated - rows loaded via AJAX)
+    $(document).on('click', '.assign-lead-btn', function(e) {
+        e.preventDefault();
+        const leadId = $(this).data('lead-id');
+        const leadCompanyId = $(this).data('lead-company-id') || '';
+        const leadLocationId = $(this).data('lead-location-id') || '';
+        if (!leadId) return;
+        $('#assignLeadId').val(leadId);
+        $('#assignModalError').addClass('d-none').text('');
+        $('#assignModalNoCompany').addClass('d-none');
+        $('#assignLocationId').html('<option value="">Select Location first</option>').prop('disabled', true);
+        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignSubmitBtn').prop('disabled', true);
+
+        if (leadCompanyId) {
+            $('#assignCompanyId').val(leadCompanyId);
+            $('#assignCompanyId').trigger('change');
+            if (leadLocationId) {
+                setTimeout(function() {
+                    $('#assignLocationId').val(leadLocationId).trigger('change');
+                }, 400);
+            }
+        } else {
+            $('#assignCompanyId').val('');
+            $('#assignModalNoCompany').removeClass('d-none');
+        }
+        new bootstrap.Modal(document.getElementById('assignLeadModal')).show();
+    });
+
+    // Company -> Location cascade
+    $(document).on('change', '#assignCompanyId', function() {
+        $('#assignModalNoCompany').addClass('d-none');
+        $('#assignModalError').addClass('d-none');
+        const companyId = $(this).val();
+        $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', !companyId);
+        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignSubmitBtn').prop('disabled', true);
+        if (companyId) {
+            $('#assignLocationId').html('<option value="">Loading...</option>');
+            $.get('/leads/ajax/locations/' + companyId, function(data) {
+                $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', false);
+                data.forEach(function(loc) {
+                    $('#assignLocationId').append('<option value="' + loc.id + '">' + loc.name + (loc.state ? ', ' + loc.state : '') + '</option>');
+                });
+            }).fail(function() {
+                $('#assignLocationId').html('<option value="">Error loading locations</option>');
+            });
+        }
+    });
+
+    // Location -> Sales Person cascade
+    $('#assignLocationId').on('change', function() {
+        const locationId = $(this).val();
+        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', !locationId);
+        $('#assignSubmitBtn').prop('disabled', true);
+        if (locationId) {
+            $('#assignAssignedTo').html('<option value="">Loading...</option>');
+            $.get('/leads/ajax/sales-consultants/' + locationId, function(data) {
+                $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', false);
+                data.forEach(function(c) {
+                    $('#assignAssignedTo').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
+                });
+            }).fail(function() {
+                $('#assignAssignedTo').html('<option value="">Error loading sales persons</option>');
+            });
+        }
+    });
+
+    // Enable Assign button when all three selected
+    $(document).on('change', '#assignLocationId, #assignAssignedTo, #assignCompanyId', function() {
+        const ok = $('#assignCompanyId').val() && $('#assignLocationId').val() && $('#assignAssignedTo').val();
+        $('#assignSubmitBtn').prop('disabled', !ok);
+    });
+
+    // Assign submit
+    $(document).on('click', '#assignSubmitBtn', function() {
+        const leadId = $('#assignLeadId').val();
+        const companyId = $('#assignCompanyId').val();
+        const locationId = $('#assignLocationId').val();
+        const assignedTo = $('#assignAssignedTo').val();
+        if (!companyId) {
+            $('#assignModalError').text('Please select a company.').removeClass('d-none');
+            return;
+        }
+        if (!leadId || !locationId || !assignedTo) return;
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+        $('#assignModalError').addClass('d-none');
+        $.ajax({
+            url: '/leads/' + leadId + '/assign',
+            type: 'POST',
+            data: {
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                company_id: companyId,
+                location_id: locationId,
+                assigned_to: assignedTo
+            },
+            success: function(res) {
+                if (res.success) {
+                    bootstrap.Modal.getInstance(document.getElementById('assignLeadModal')).hide();
+                    loadLeads(currentPage);
+                    if (typeof Toast !== 'undefined') {
+                        Toast.create('success', res.message);
+                    } else {
+                        alert(res.message);
+                    }
+                } else {
+                    $('#assignModalError').text(res.message || 'Assign failed').removeClass('d-none');
+                    $btn.prop('disabled', false);
+                }
+            },
+            error: function(xhr) {
+                const msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to assign. Please try again.';
+                $('#assignModalError').text(msg).removeClass('d-none');
+                $btn.prop('disabled', false);
+            }
+        });
     });
 });
 } // End initializePage

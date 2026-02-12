@@ -1,8 +1,10 @@
+@can('leads:calls:create')
 <div class="mb-3">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCallModal">
         <i class='bx bx-plus'></i> Add Follow-up
     </button>
 </div>
+@endcan
 
 <div id="calls-list-container">
     <div class="table-responsive">
@@ -15,6 +17,7 @@
                 <th>Type</th>
                 <th>Lead Response</th>
                 <th>Likely Purchase</th>
+                <th>Next Follow-up</th>
                 <th>Logged By</th>
                 <th>Actions</th>
             </tr>
@@ -56,8 +59,10 @@
                             -
                         @endif
                     </td>
+                    <td>{{ $call->next_follow_up_date ? $call->next_follow_up_date->format('d/m/Y') : '-' }}</td>
                     <td>{{ $call->creator->name ?? '-' }}</td>
                     <td>
+                        @can('leads:calls:delete')
                         <form action="{{ route('leads.calls.destroy', $call->id) }}" method="POST" class="d-inline">
                             @csrf
                             @method('DELETE')
@@ -65,11 +70,12 @@
                                 <i class='bx bx-trash'></i>
                             </button>
                         </form>
+                        @endcan
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9" class="text-center text-muted">No follow-ups added</td>
+                    <td colspan="10" class="text-center text-muted">No follow-ups added</td>
                 </tr>
             @endforelse
             </tbody>
@@ -77,6 +83,7 @@
     </div>
 </div>
 
+@can('leads:calls:create')
 <!-- Add Follow-up Modal -->
 <div class="modal fade" id="addCallModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -146,6 +153,10 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Next Follow-up Date</label>
+                            <input type="date" name="next_follow_up_date" class="form-control">
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -159,6 +170,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 @push('page-scripts')
 <script>

@@ -416,42 +416,23 @@
                     </div>
 
                     <div class="border rounded-3 mb-3">
-                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <span class="fw-semibold text-capitalize">Reporting To</span>
-
-                            <!-- <button
-                                type="button"
-                                class="btn btn-sm btn-outline-secondary select-group"
-                                data-target="user-group"
-                            >
-                                Select All
-                            </button> -->
+                            <div class="d-flex align-items-center gap-2" id="reporting-search-wrap" style="display:none !important;">
+                                <input type="text"
+                                    class="form-control form-control-sm"
+                                    id="reporting-search"
+                                    placeholder="Search by name, emp code, or email..."
+                                    style="min-width: 220px;">
+                            </div>
                         </div>
 
-                        <div class="row px-3 py-3" id="user-group">
-                            @foreach ($reportingEmployees as $manager)
-                                <div class="col-md-3 col-sm-6 mb-2">
-                                    <div class="form-check">
-                                        <input
-                                            type="checkbox"
-                                            class="form-check-input user-checkbox"
-                                            id="user_{{ $manager->id }}"
-                                            name="reporting_to[]"
-                                            value="{{ $manager->id }}"
-                                            {{ in_array($manager->id, old('reporting_to', $employee->reporting_to ?? [])) ? 'checked' : '' }}
-                                        >
-                                        <label
-                                            class="form-check-label text-muted"
-                                            for="user_{{ $manager->id }}"
-                                        >
-                                            {{ $manager->employee_name }}
-                                            <small class="text-secondary">
-                                                ({{ $manager->designation->designation_name ?? '' }})
-                                            </small>
-                                        </label>
-                                    </div>
-                                </div>
-                            @endforeach
+                        <div class="px-3 py-3" id="reporting-placeholder">
+                            <p class="text-muted mb-0 small">Select a company above to load and search report-to persons.</p>
+                        </div>
+
+                        <div class="row px-3 py-3" id="user-group" style="display:none;">
+                            {{-- AJAX: employees by company + search --}}
                         </div>
                     </div>
 
@@ -489,12 +470,15 @@ function initializeEmployeeEditPage() {
     // ================================
     const bySegmentUrl = "{{ route('employee.bySegment', ':segmentId') }}";
     const byCompanyUrl = "{{ route('employee.byLocations', ':companyId') }}";
+    const employeesByCompanyUrl = "{{ route('employee.employeesByCompany', ['company' => ':companyId']) }}";
 
     // ================================
     // Old / existing selected values
     // ================================
     const selectedSubsegments = @json(old('subsegment_id', $employee->subsegment_id ?? []));
     const selectedLocations   = @json(old('dealer_location_id', $employee->dealer_location_id ?? []));
+    const selectedReportingTo = @json(old('reporting_to', $employee->reporting_to ?? []));
+    const excludeEmployeeId   = {{ $employee->id }};
 
     // ================================
     // Load Subsegments
@@ -612,6 +596,7 @@ function initializeEmployeeEditPage() {
         const companyId   = $(this).val();
         const companyName = $('#company_id option:selected').text();
         loadLocations(companyId, companyName);
+        loadReportingEmployees(companyId);
     });
 
     // Load locations on edit page
@@ -619,7 +604,74 @@ function initializeEmployeeEditPage() {
     if (companyIdOnLoad) {
         const companyText = "{{ optional($employee->company)->name ?? '' }}";
         loadLocations(companyIdOnLoad, companyText);
+        loadReportingEmployees(companyIdOnLoad);
     }
+
+    // ================================
+    // Load Reporting To employees by company (with search, exclude current)
+    // ================================
+    let reportingSearchTimeout;
+    function loadReportingEmployees(companyId, search) {
+        if (!companyId) {
+            $('#reporting-placeholder').show().html('<p class="text-muted mb-0 small">Select a company above to load and search report-to persons.</p>');
+            $('#user-group').hide().html('');
+            $('#reporting-search-wrap').hide();
+            return;
+        }
+
+        let url = employeesByCompanyUrl.replace(':companyId', companyId);
+        const params = [];
+        if (search) params.push('search=' + encodeURIComponent(search));
+        params.push('exclude_employee=' + excludeEmployeeId);
+        if (params.length) url += '?' + params.join('&');
+
+        $('#reporting-placeholder').show().html('<p class="text-muted mb-0 small"><span class="spinner-border spinner-border-sm" role="status"></span> Loading...</p>');
+        $('#user-group').hide();
+
+        $.ajax({
+            url: url,
+            type: 'GET',
+            success: function (data) {
+                let html = '';
+                if (data.length === 0) {
+                    html = '<p class="text-muted mb-0 small col-12">No employees found in this company.</p>';
+                } else {
+                    data.forEach(function (manager) {
+                        const checked = selectedReportingTo.map(String).includes(manager.id.toString()) ? 'checked' : '';
+                        html += `
+                            <div class="col-md-3 col-sm-6 mb-2 reporting-employee-row" data-name="${(manager.employee_name || '').toLowerCase()}" data-email="${(manager.email || '').toLowerCase()}" data-empcode="${(manager.emp_code || '').toLowerCase()}">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input user-checkbox" id="user_${manager.id}" name="reporting_to[]" value="${manager.id}" ${checked}>
+                                    <label class="form-check-label text-muted" for="user_${manager.id}">
+                                        ${manager.employee_name}
+                                        <small class="text-secondary">(${manager.designation ? (manager.designation.designation_name || '') : ''})</small>
+                                    </label>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                $('#user-group').html(html).show();
+                $('#reporting-placeholder').hide();
+                $('#reporting-search-wrap').show();
+                filterReportingBySearch();
+            }
+        });
+    }
+
+    function filterReportingBySearch() {
+        const term = ($('#reporting-search').val() || '').toLowerCase().trim();
+        $('#user-group .reporting-employee-row').each(function () {
+            const $row = $(this);
+            const match = !term || $row.data('name').indexOf(term) >= 0 || $row.data('email').indexOf(term) >= 0 || $row.data('empcode').indexOf(term) >= 0;
+            $row.toggle(match);
+        });
+    }
+
+    $('#reporting-search').on('input', function () {
+        clearTimeout(reportingSearchTimeout);
+        reportingSearchTimeout = setTimeout(filterReportingBySearch, 150);
+    });
 
     $('#reporting_status').on('change', function () {
 

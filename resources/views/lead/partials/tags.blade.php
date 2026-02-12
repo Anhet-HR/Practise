@@ -1,8 +1,10 @@
+@can('leads:tags:create')
 <div class="mb-3">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addTagModal">
         <i class='bx bx-plus'></i> Add Tag
     </button>
 </div>
+@endcan
 
 <div id="tags-list-container">
     <div class="d-flex flex-wrap gap-2">
@@ -10,6 +12,7 @@
         <div class="d-inline-flex align-items-center">
             <span class="badge" style="background-color: {{ $tag->color }}; font-size: 0.9rem; padding: 0.5rem 0.75rem;">
                 {{ $tag->tag_name }}
+                @can('leads:tags:delete')
                 <form action="{{ route('leads.tags.destroy', $tag->id) }}" method="POST" class="d-inline ms-2">
                     @csrf
                     @method('DELETE')
@@ -17,6 +20,7 @@
                         ×
                     </button>
                 </form>
+                @endcan
             </span>
         </div>
     @empty
@@ -25,6 +29,7 @@
     </div>
 </div>
 
+@can('leads:tags:create')
 <!-- Add Tag Modal -->
 <div class="modal fade" id="addTagModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -56,6 +61,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 @push('page-scripts')
 <script>
@@ -63,21 +69,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const tagForm = document.getElementById('tagForm');
     const addBtn = document.getElementById('addTagBtn');
     const modal = new bootstrap.Modal(document.getElementById('addTagModal'));
-    
+
     if (tagForm) {
         tagForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            
+
             // Show loader
             const btnText = addBtn.querySelector('.btn-text');
             const spinner = addBtn.querySelector('.spinner-border');
             btnText.classList.add('d-none');
             spinner.classList.remove('d-none');
             addBtn.disabled = true;
-            
+
             // Get form data
             const formData = new FormData(this);
-            
+
             // Submit via AJAX
             fetch(this.action, {
                 method: 'POST',
@@ -91,10 +97,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.success) {
                     // Close modal
                     modal.hide();
-                    
+
                     // Reset form
                     tagForm.reset();
-                    
+
                     // Refresh only the tags list
                     fetch(window.location.href)
                         .then(response => response.text())

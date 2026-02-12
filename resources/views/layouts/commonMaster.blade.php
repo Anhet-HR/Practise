@@ -79,6 +79,9 @@
 
 
 
+    <!-- jQuery (load synchronously so $ is available for page scripts before Vite modules) -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" crossorigin="anonymous"></script>
+
     <!-- Include Scripts -->
     @include('layouts/sections/scripts')
 

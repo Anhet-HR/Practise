@@ -1,8 +1,10 @@
+@can('leads:attachments:create')
 <div class="mb-3">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadAttachmentModal">
         <i class='bx bx-upload'></i> Upload Attachment
     </button>
 </div>
+@endcan
 
 <div id="attachments-list-container">
     <div class="table-responsive">
@@ -34,6 +36,7 @@
                         <a href="{{ route('leads.attachments.download', $attachment->id) }}" class="btn btn-sm btn-info" title="Download">
                             <i class='bx bx-download'></i>
                         </a>
+                        @can('leads:attachments:delete')
                         <form action="{{ route('leads.attachments.destroy', $attachment->id) }}" method="POST" class="d-inline">
                             @csrf
                             @method('DELETE')
@@ -41,6 +44,7 @@
                                 <i class='bx bx-trash'></i>
                             </button>
                         </form>
+                        @endcan
                     </td>
                 </tr>
             @empty
@@ -53,6 +57,7 @@
     </div>
 </div>
 
+@can('leads:attachments:create')
 <!-- Upload Modal -->
 <div class="modal fade" id="uploadAttachmentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
@@ -85,6 +90,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 @push('page-scripts')
 <script>

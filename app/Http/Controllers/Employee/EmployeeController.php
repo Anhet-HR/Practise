@@ -20,14 +20,63 @@ class EmployeeController extends Controller
 {
     public function index()
     {
-        $employees = Employee::with([
+        $companies    = Company::where('status', 'active')->get();
+        $segments     = Segment::where('status', 'active')->get();
+        $designations = Designation::where('status', 'active')->get();
+
+        return view('employee.index', compact('companies', 'segments', 'designations'));
+    }
+
+    /**
+     * Get paginated employee data for report/search (AJAX).
+     */
+    public function getData(Request $request)
+    {
+        $query = Employee::with([
             'designation',
             'company',
             'segment',
             'user',
-        ])->get();
+        ]);
 
-        return view('employee.index', compact('employees'));
+        // Text search (name, emp_code, email)
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('employee_name', 'like', "%{$search}%")
+                    ->orWhere('emp_code', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('mobile_number', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter by company
+        if ($request->filled('company_id')) {
+            $query->where('company_id', $request->company_id);
+        }
+
+        // Filter by segment
+        if ($request->filled('segment_id')) {
+            $query->where('segment_id', $request->segment_id);
+        }
+
+        // Filter by designation
+        if ($request->filled('designation_id')) {
+            $query->where('designation_id', $request->designation_id);
+        }
+
+        // Filter by employee status
+        if ($request->filled('employee_status')) {
+            $query->where('employee_status', $request->employee_status);
+        }
+
+        $employees = $query->orderBy('employee_name')->paginate(25)->withPath(route('employee.index'));
+
+        return response()->json([
+            'success'   => true,
+            'html'      => view('employee.partials.table-rows', compact('employees'))->render(),
+            'pagination' => view('employee.partials.pagination', compact('employees'))->render(),
+        ]);
     }
 
     public function create()
@@ -35,13 +84,12 @@ class EmployeeController extends Controller
         $departments  = Department::where('status', 'active')->get();
         $designations = Designation::where('status', 'active')->get();
         $segments     = Segment::where('status', 'active')->get();
-        $reportingEmployees = Employee::with('designation')->get();
         $roles        = Role::where('id', '!=', 1)->get();
         $companies    = Company::where('status', 'active')->get();
 
         return view(
             'employee.create',
-            compact('reportingEmployees', 'departments', 'designations', 'segments', 'roles', 'companies')
+            compact('departments', 'designations', 'segments', 'roles', 'companies')
         );
     }
 
@@ -255,13 +303,12 @@ class EmployeeController extends Controller
         $departments  = Department::where('status', 'active')->get();
         $designations = Designation::where('status', 'active')->get();
         $segments     = Segment::where('status', 'active')->get();
-        $reportingEmployees = Employee::with('designation')->get();
         $roles        = Role::where('id', '!=', 1)->get();
         $companies    = Company::where('status', 'active')->get();
 
         return view(
             'employee.edit',
-            compact('employee', 'reportingEmployees', 'departments', 'designations', 'segments', 'roles', 'companies')
+            compact('employee', 'departments', 'designations', 'segments', 'roles', 'companies')
         );
     }
 
@@ -513,6 +560,35 @@ class EmployeeController extends Controller
         return DealerLocation::where('company_id', $company_id)
             ->where('status', 'active')
             ->get();
+    }
+
+    /**
+     * Get employees by company (for Report To dropdown). Optional search by name/email/emp_code.
+     * Pass exclude_employee to skip current employee (e.g. on edit page).
+     */
+    public function employeesByCompany($company, Request $request)
+    {
+        $query = Employee::with('designation', 'company')
+            ->where('company_id', $company)
+            ->where('is_left', 'no')
+            ->where('employee_status', 'active');
+
+        if ($request->filled('exclude_employee')) {
+            $query->where('id', '!=', $request->exclude_employee);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('employee_name', 'like', "%{$search}%")
+                    ->orWhere('emp_code', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        $employees = $query->orderBy('employee_name')->get();
+
+        return response()->json($employees);
     }
 
     // public function byMultipleCompanies(Request $request)
