@@ -66,9 +66,30 @@ class LeadController extends Controller
                 'leadResponse.leadStatus',
                 'creator',
                 'assignedUser',
+                'teleCallers',
+                'salesConsultants',
                 'location',
                 'company'
             ]);
+
+            // Visibility: super admin sees all leads; others see only their leads and leads assigned to their direct reports
+            if (!Auth::user()->hasRole('superadmin')) {
+                $allowedUserIds = [Auth::id()];
+                $currentEmployeeId = Auth::user()->employee?->id;
+                if ($currentEmployeeId !== null) {
+                    $directReportUserIds = Employee::whereJsonContains('reporting_to', (int) $currentEmployeeId)
+                        ->where('is_user', 'yes')
+                        ->pluck('user_id')
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->toArray();
+                    $allowedUserIds = array_merge($allowedUserIds, $directReportUserIds);
+                }
+                $query->whereHas('assignments', function ($q) use ($allowedUserIds) {
+                    $q->whereIn('user_id', $allowedUserIds);
+                });
+            }
 
             // Apply filters
             if ($request->filled('lead_type_id')) {
@@ -211,7 +232,6 @@ class LeadController extends Controller
                 // Page 5 - Assignment
                 'company_id' => 'nullable|exists:companies,id',
                 'location_id' => 'nullable|exists:dealer_locations,id',
-                'assigned_to' => 'nullable|exists:users,id',
                 'additional_comments' => 'nullable|string',
                 'status' => 'required|in:active,inactive,closed',
             ]);
@@ -229,6 +249,20 @@ class LeadController extends Controller
             unset($validated['variant_ids'], $validated['fuel_type_ids'], $validated['transmission_ids'], $validated['colour_ids']);
 
             $lead = Lead::create($validated);
+
+            // Initial tele-caller assignment: creator as tele-caller (optional / best-effort).
+            $creator = Auth::user();
+            if ($creator && ($creator->hasRole('tele-caller') || $creator->hasRole('superadmin'))) {
+                $lead->assignments()
+                    ->where('assignment_type', 'tele_caller')
+                    ->delete();
+
+                $lead->assignments()->create([
+                    'user_id'         => $creator->id,
+                    'assignment_type' => 'tele_caller',
+                    'assigned_by'     => $creator->id,
+                ]);
+            }
 
             // Sync multi-select relationships
             if (!empty($variantIds)) {
@@ -279,6 +313,8 @@ class LeadController extends Controller
                 'leadResponse.leadStatus',
                 'creator',
                 'assignedUser',
+                'teleCallers',
+                'salesConsultants',
                 'company',
                 'location',
                 'attachments.uploader',
@@ -348,8 +384,8 @@ class LeadController extends Controller
                 'Other'
             ];
 
-            // Load existing multi-select values
-            $lead->load(['variants', 'fuelTypes', 'transmissions', 'colours']);
+            // Load existing multi-select values and assignment (for correct Sales Consultant selection)
+            $lead->load(['variants', 'fuelTypes', 'transmissions', 'colours', 'salesConsultants']);
 
             return view('lead.edit', compact(
                 'lead',
@@ -433,7 +469,6 @@ class LeadController extends Controller
                 // Page 5 - Assignment
                 'company_id' => 'nullable|exists:companies,id',
                 'location_id' => 'nullable|exists:dealer_locations,id',
-                'assigned_to' => 'nullable|exists:users,id',
                 'additional_comments' => 'nullable|string',
                 'status' => 'required|in:active,inactive,closed',
             ]);
@@ -507,90 +542,245 @@ class LeadController extends Controller
     }
 
     /**
-     * Assign lead to a sales person (company, location, assigned_to).
+     * Assign lead to tele-caller and/or sales consultant.
+     * Super admin can set both tele-caller and sales consultant.
+     * Tele-caller (when assigned on the lead) can set only sales consultant.
      * Maintains assignment history via LeadActivity.
      */
     public function assign(Request $request, Lead $lead)
     {
         try {
+            $user = Auth::user();
+            $isSuperAdmin = $user->hasRole('superadmin');
+
+            if ($isSuperAdmin) {
+                // Super admin: can set company, location, tele-caller (required) and sales consultant (optional)
+                $validated = $request->validate([
+                    'company_id'          => 'required|exists:companies,id',
+                    'location_id'         => 'required|exists:dealer_locations,id',
+                    'tele_caller_id'      => 'required|exists:users,id',
+                    'sales_consultant_id' => 'nullable|exists:users,id',
+                ]);
+
+                // Verify location belongs to company
+                $location = DealerLocation::findOrFail($validated['location_id']);
+                if ($location->company_id != $validated['company_id']) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected location does not belong to the chosen company.',
+                    ], 422);
+                }
+
+                // Validate tele-caller employee/location
+                $teleCallerEmployee = Employee::where('user_id', $validated['tele_caller_id'])->first();
+                if (!$teleCallerEmployee) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected tele-caller has no employee record.',
+                    ], 422);
+                }
+                $teleLocations = is_array($teleCallerEmployee->dealer_location_id) ? $teleCallerEmployee->dealer_location_id : [];
+                if (!in_array((int)$validated['location_id'], array_map('intval', $teleLocations))) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected tele-caller is not assigned to this location.',
+                    ], 422);
+                }
+
+                $teleCallerUser = User::findOrFail($validated['tele_caller_id']);
+                if (!$teleCallerUser->hasRole('tele-caller')) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected user must have Tele-caller role to be assigned as tele-caller.',
+                    ], 422);
+                }
+
+                $salesConsultantUser = null;
+                if (!empty($validated['sales_consultant_id'])) {
+                    $salesEmployee = Employee::where('user_id', $validated['sales_consultant_id'])->first();
+                    if (!$salesEmployee) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Selected sales consultant has no employee record.',
+                        ], 422);
+                    }
+                    $salesLocations = is_array($salesEmployee->dealer_location_id) ? $salesEmployee->dealer_location_id : [];
+                    if (!in_array((int)$validated['location_id'], array_map('intval', $salesLocations))) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Selected sales consultant is not assigned to this location.',
+                        ], 422);
+                    }
+
+                    $salesConsultantUser = User::findOrFail($validated['sales_consultant_id']);
+                    if (!$salesConsultantUser->hasRole('sales-consultant')) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Selected user is not allowed as a sales consultant.',
+                        ], 422);
+                    }
+                }
+
+                // Update lead company & location
+                $lead->update([
+                    'company_id'  => $validated['company_id'],
+                    'location_id' => $validated['location_id'],
+                ]);
+
+                // Sync assignments: one tele-caller (required)
+                $lead->assignments()
+                    ->where('assignment_type', 'tele_caller')
+                    ->delete();
+
+                $lead->assignments()->create([
+                    'user_id'         => $teleCallerUser->id,
+                    'assignment_type' => 'tele_caller',
+                    'assigned_by'     => $user->id,
+                ]);
+
+                // Sync sales consultant (optional, single)
+                $lead->assignments()
+                    ->where('assignment_type', 'sales_consultant')
+                    ->delete();
+
+                if ($salesConsultantUser) {
+                    $lead->assignments()->create([
+                        'user_id'         => $salesConsultantUser->id,
+                        'assignment_type' => 'sales_consultant',
+                        'assigned_by'     => $user->id,
+                    ]);
+                }
+
+                // Keep legacy assigned_to in sync (primary sales consultant if present, else tele-caller)
+                $lead->assigned_to = $salesConsultantUser?->id ?? $teleCallerUser->id;
+                $lead->save();
+
+                $descParts = ['Tele-caller: ' . $teleCallerUser->name];
+                if ($salesConsultantUser) {
+                    $descParts[] = 'Sales consultant: ' . $salesConsultantUser->name;
+                }
+
+                $lead->activities()->create([
+                    'activity_type' => 'lead_assigned',
+                    'title'         => 'Lead assigned',
+                    'description'   => implode(' | ', $descParts) . ' · by ' . $user->name,
+                    'activity_date' => now(),
+                    'created_by'    => $user->id,
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Lead assigned successfully.',
+                ]);
+            }
+
+            // Non-superadmin: must be assigned as tele-caller on this lead to assign sales consultant
+            $isTeleCallerOnLead = $lead->assignments()
+                ->where('assignment_type', 'tele_caller')
+                ->where('user_id', $user->id)
+                ->exists();
+
+            if (!$isTeleCallerOnLead) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You can only assign sales consultants for leads where you are the tele-caller.',
+                ], 403);
+            }
+
             $validated = $request->validate([
-                'company_id'   => 'required|exists:companies,id',
-                'location_id'  => 'required|exists:dealer_locations,id',
-                'assigned_to'  => 'required|exists:users,id',
+                'company_id'          => 'required|exists:companies,id',
+                'location_id'         => 'required|exists:dealer_locations,id',
+                'sales_consultant_id' => 'required|exists:users,id',
             ]);
 
-            // Verify location belongs to company
+            // Ensure company and location are not changed by tele-caller
+            if ($lead->company_id && $lead->company_id != $validated['company_id']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You cannot change the company for this lead.',
+                ], 422);
+            }
+            if ($lead->location_id && $lead->location_id != $validated['location_id']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You cannot change the location for this lead.',
+                ], 422);
+            }
+
             $location = DealerLocation::findOrFail($validated['location_id']);
-            if ($location->company_id != $validated['company_id']) {
+            if ($lead->company_id && $location->company_id != $lead->company_id) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Selected location does not belong to the chosen company.',
                 ], 422);
             }
 
-            // Verify assigned user is allowed (at location; super admin can assign to any, others only to reporting persons)
-            // Use Employee model for location and reporting validation
-            $assignedEmployee = Employee::where('user_id', $validated['assigned_to'])->first();
+            // Validate sales consultant employee/location and reporting (non-superadmin)
+            $assignedEmployee = Employee::where('user_id', $validated['sales_consultant_id'])->first();
             if (!$assignedEmployee) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Selected sales person has no employee record.',
+                    'message' => 'Selected sales consultant has no employee record.',
                 ], 422);
             }
             $empLocations = is_array($assignedEmployee->dealer_location_id) ? $assignedEmployee->dealer_location_id : [];
             if (!in_array((int)$validated['location_id'], array_map('intval', $empLocations))) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Selected sales person is not assigned to this location.',
+                    'message' => 'Selected sales consultant is not assigned to this location.',
                 ], 422);
             }
-            if (!Auth::user()->hasRole('superadmin')) {
-                $currentEmployeeId = Auth::user()->employee?->id;
-                if ($currentEmployeeId === null) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'You cannot assign leads (no employee record).',
-                    ], 403);
-                }
-                $reportingTo = is_array($assignedEmployee->reporting_to) ? $assignedEmployee->reporting_to : [];
-                $reportingToIds = array_map('intval', $reportingTo);
-                if (!in_array((int)$currentEmployeeId, $reportingToIds)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'You can only assign leads to your direct reports.',
-                    ], 403);
-                }
+
+            $currentEmployeeId = $user->employee?->id;
+            if ($currentEmployeeId === null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You cannot assign leads (no employee record).',
+                ], 403);
+            }
+            $reportingTo = is_array($assignedEmployee->reporting_to) ? $assignedEmployee->reporting_to : [];
+            $reportingToIds = array_map('intval', $reportingTo);
+            if (!in_array((int)$currentEmployeeId, $reportingToIds)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You can only assign leads to your direct reports.',
+                ], 403);
             }
 
-            $oldAssignedTo = $lead->assigned_to;
-            $oldAssignedUser = $oldAssignedTo ? User::find($oldAssignedTo) : null;
-            $newAssignedUser = User::findOrFail($validated['assigned_to']);
+            $salesConsultantUser = User::findOrFail($validated['sales_consultant_id']);
+            if (!$salesConsultantUser->hasRole('sales-consultant')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected user is not allowed as a sales consultant.',
+                ], 422);
+            }
 
-            $lead->update([
-                'company_id'  => $validated['company_id'],
-                'location_id' => $validated['location_id'],
-                'assigned_to' => $validated['assigned_to'],
+            // Sync sales consultant assignment
+            $lead->assignments()
+                ->where('assignment_type', 'sales_consultant')
+                ->delete();
+
+            $lead->assignments()->create([
+                'user_id'         => $salesConsultantUser->id,
+                'assignment_type' => 'sales_consultant',
+                'assigned_by'     => $user->id,
             ]);
 
-            $fromName = $oldAssignedUser ? $oldAssignedUser->name : 'Unassigned';
-            $description = sprintf(
-                'Assigned from %s to %s by %s',
-                $fromName,
-                $newAssignedUser->name,
-                Auth::user()->name
-            );
+            // Keep legacy assigned_to in sync
+            $lead->assigned_to = $salesConsultantUser->id;
+            $lead->save();
 
             $lead->activities()->create([
                 'activity_type' => 'lead_assigned',
-                'title'         => 'Lead assigned to ' . $newAssignedUser->name,
-                'description'   => $description,
+                'title'         => 'Sales consultant assigned',
+                'description'   => 'Sales consultant set to ' . $salesConsultantUser->name . ' · by ' . $user->name,
                 'activity_date' => now(),
-                'created_by'    => Auth::id(),
+                'created_by'    => $user->id,
             ]);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Lead assigned successfully.',
+                'message' => 'Sales consultant assigned successfully.',
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
@@ -766,6 +956,62 @@ class LeadController extends Controller
         } catch (Exception $e) {
             Log::error('Error fetching sales consultants: ' . $e->getMessage());
             return response()->json(['error' => 'Unable to load sales consultants'], 500);
+        }
+    }
+
+    /**
+     * Get assignable tele-callers and sales consultants for a location.
+     */
+    public function getAssignableUsers($locationId)
+    {
+        try {
+            // Base employees at this location
+            $query = Employee::whereJsonContains('dealer_location_id', (int)$locationId)
+                ->where('is_user', 'yes')
+                ->where('employee_status', 'active')
+                ->with('user.roles');
+
+            if (!Auth::user()->hasRole('superadmin')) {
+                $currentEmployeeId = Auth::user()->employee?->id;
+                if ($currentEmployeeId !== null) {
+                    $query->whereJsonContains('reporting_to', (int)$currentEmployeeId);
+                } else {
+                    return response()->json([
+                        'tele_callers'      => [],
+                        'sales_consultants' => [],
+                    ]);
+                }
+            }
+
+            $employees = $query->get()->filter(fn($e) => $e->user);
+
+            $teleCallers = $employees->filter(function ($e) {
+                return $e->user->hasRole('tele-caller');
+            })->map(function ($e) {
+                return (object)[
+                    'id'    => $e->user_id,
+                    'name'  => $e->user->name,
+                    'email' => $e->user->email ?? '',
+                ];
+            })->values();
+
+            $salesConsultants = $employees->filter(function ($e) {
+                return $e->user->hasRole('sales-consultant');
+            })->map(function ($e) {
+                return (object)[
+                    'id'    => $e->user_id,
+                    'name'  => $e->user->name,
+                    'email' => $e->user->email ?? '',
+                ];
+            })->values();
+
+            return response()->json([
+                'tele_callers'      => $teleCallers,
+                'sales_consultants' => $salesConsultants,
+            ]);
+        } catch (Exception $e) {
+            Log::error('Error fetching assignable users: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load assignable users'], 500);
         }
     }
 

@@ -51,8 +51,8 @@
                 </a>
                 @endcan
                 @can('leads:assign')
-                <button type="button" class="btn btn-outline-primary btn-sm assign-lead-btn" data-lead-id="{{ $lead->id }}" data-lead-company-id="{{ $lead->company_id ?? '' }}" data-lead-location-id="{{ $lead->location_id ?? '' }}">
-                    <i class='bx bx-user-check'></i> Assign to Sales Person
+                <button type="button" class="btn btn-outline-primary btn-sm assign-lead-btn" data-lead-id="{{ $lead->id }}" data-lead-company-id="{{ $lead->company_id ?? '' }}" data-lead-location-id="{{ $lead->location_id ?? '' }}" data-lead-tele-caller-id="{{ $lead->primaryTeleCaller()?->id ?? '' }}" data-lead-sales-consultant-id="{{ $lead->primarySalesConsultant()?->id ?? '' }}" data-current-user-id="{{ auth()->id() }}">
+                    <i class='bx bx-user-check'></i> Assign Lead
                 </button>
                 @endcan
                 <a href="{{ route('leads.index') }}" class="btn btn-secondary btn-sm">
@@ -186,17 +186,28 @@
 @section('page-script')
 <script>
 $(document).ready(function() {
+    const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
     $('.assign-lead-btn').on('click', function() {
         const leadId = $(this).data('lead-id');
         const leadCompanyId = $(this).data('lead-company-id') || '';
         const leadLocationId = $(this).data('lead-location-id') || '';
+        const leadTeleCallerId = $(this).data('lead-tele-caller-id') || '';
+        const leadSalesConsultantId = $(this).data('lead-sales-consultant-id') || '';
+        const currentUserId = $(this).data('current-user-id') || '';
         if (!leadId) return;
         $('#assignLeadId').val(leadId);
         $('#assignModalError').addClass('d-none').text('');
         $('#assignModalNoCompany').addClass('d-none');
-        $('#assignLocationId').html('<option value="">Select Location first</option>').prop('disabled', true);
-        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignLocationId').html('<option value=\"\">Select Location first</option>').prop('disabled', true);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
+        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
+
+        // Prefill tele-caller and sales consultant for super admin or assigned tele-caller once dropdowns load
+        window.assignLeadCurrentUserId = currentUserId;
+        window.assignLeadPreload = (leadTeleCallerId || leadSalesConsultantId)
+            ? { teleCallerId: leadTeleCallerId, salesConsultantId: leadSalesConsultantId }
+            : null;
 
         if (leadCompanyId) {
             $('#assignCompanyId').val(leadCompanyId);
@@ -217,41 +228,69 @@ $(document).ready(function() {
         $('#assignModalNoCompany').addClass('d-none');
         $('#assignModalError').addClass('d-none');
         const companyId = $(this).val();
-        $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', !companyId);
-        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignLocationId').html('<option value=\"\">Select Location</option>').prop('disabled', !companyId);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
+        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
         if (companyId) {
-            $('#assignLocationId').html('<option value="">Loading...</option>');
+            $('#assignLocationId').html('<option value=\"\">Loading...</option>');
             $.get('{{ url("leads/ajax/locations") }}/' + companyId, function(data) {
-                $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', false);
+                $('#assignLocationId').html('<option value=\"\">Select Location</option>').prop('disabled', false);
                 data.forEach(function(loc) {
-                    $('#assignLocationId').append('<option value="' + loc.id + '">' + loc.name + (loc.state ? ', ' + loc.state : '') + '</option>');
+                    $('#assignLocationId').append('<option value=\"' + loc.id + '\">' + loc.name + (loc.state ? ', ' + loc.state : '') + '</option>');
                 });
             }).fail(function() {
-                $('#assignLocationId').html('<option value="">Error loading locations</option>');
+                $('#assignLocationId').html('<option value=\"\">Error loading locations</option>');
             });
         }
     });
 
     $('#assignLocationId').on('change', function() {
         const locationId = $(this).val();
-        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', !locationId);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', !locationId);
+        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
         $('#assignSubmitBtn').prop('disabled', true);
         if (locationId) {
-            $('#assignAssignedTo').html('<option value="">Loading...</option>');
-            $.get('{{ url("leads/ajax/sales-consultants") }}/' + locationId, function(data) {
-                $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', false);
-                data.forEach(function(c) {
-                    $('#assignAssignedTo').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
+            $('#assignTeleCallerId').html('<option value=\"\">Loading...</option>');
+            $('#assignSalesConsultantId').html('<option value=\"\">Loading...</option>');
+            $.get('{{ url("leads/ajax/assignable-users") }}/' + locationId, function(data) {
+                $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', false);
+                (data.tele_callers || []).forEach(function(c) {
+                    $('#assignTeleCallerId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
                 });
+
+                $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', false);
+                (data.sales_consultants || []).forEach(function(c) {
+                    $('#assignSalesConsultantId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
+                });
+
+                // Prefill for super admin or assigned tele-caller when lead already has assignments
+                var shouldPreload = window.assignLeadPreload && (isSuperAdmin || (window.assignLeadCurrentUserId && String(window.assignLeadPreload.teleCallerId) === String(window.assignLeadCurrentUserId)));
+                if (shouldPreload) {
+                    if (window.assignLeadPreload.teleCallerId) $('#assignTeleCallerId').val(window.assignLeadPreload.teleCallerId);
+                    if (window.assignLeadPreload.salesConsultantId) $('#assignSalesConsultantId').val(window.assignLeadPreload.salesConsultantId);
+                    $('#assignTeleCallerId, #assignSalesConsultantId').trigger('change');
+                    window.assignLeadPreload = null;
+                }
             }).fail(function() {
-                $('#assignAssignedTo').html('<option value="">Error loading sales persons</option>');
+                $('#assignTeleCallerId').html('<option value=\"\">Error loading tele-callers</option>');
+                $('#assignSalesConsultantId').html('<option value=\"\">Error loading sales consultants</option>');
             });
         }
     });
 
-    $('#assignLocationId, #assignAssignedTo').on('change', function() {
-        const ok = $('#assignCompanyId').val() && $('#assignLocationId').val() && $('#assignAssignedTo').val();
+    $('#assignLocationId, #assignTeleCallerId, #assignSalesConsultantId, #assignCompanyId').on('change', function() {
+        const hasCompany = $('#assignCompanyId').val();
+        const hasLocation = $('#assignLocationId').val();
+        const teleCallerId = $('#assignTeleCallerId').val();
+        const salesConsultantId = $('#assignSalesConsultantId').val();
+
+        let ok = false;
+        if (isSuperAdmin) {
+            ok = !!(hasCompany && hasLocation && teleCallerId);
+        } else {
+            ok = !!(hasCompany && hasLocation && salesConsultantId);
+        }
         $('#assignSubmitBtn').prop('disabled', !ok);
     });
 
@@ -259,12 +298,13 @@ $(document).ready(function() {
         const leadId = $('#assignLeadId').val();
         const companyId = $('#assignCompanyId').val();
         const locationId = $('#assignLocationId').val();
-        const assignedTo = $('#assignAssignedTo').val();
+        const teleCallerId = $('#assignTeleCallerId').val();
+        const salesConsultantId = $('#assignSalesConsultantId').val();
         if (!companyId) {
             $('#assignModalError').text('Please select a company.').removeClass('d-none');
             return;
         }
-        if (!leadId || !locationId || !assignedTo) return;
+        if (!leadId || !locationId) return;
         const $btn = $(this);
         $btn.prop('disabled', true);
         $('#assignModalError').addClass('d-none');
@@ -275,7 +315,8 @@ $(document).ready(function() {
                 _token: $('meta[name="csrf-token"]').attr('content'),
                 company_id: companyId,
                 location_id: locationId,
-                assigned_to: assignedTo
+                tele_caller_id: teleCallerId,
+                sales_consultant_id: salesConsultantId
             },
             success: function(res) {
                 if (res.success) {

@@ -37,6 +37,8 @@ class DatabaseSeeder extends Seeder
       VariantSeeder::class,
       LeadMasterSeeder::class,
       StatusSourceSeeder::class,
+      DepartmentSeeder::class,
+      DesignationSeeder::class,
       RolesPermissionSeeder::class,
     ]);
 

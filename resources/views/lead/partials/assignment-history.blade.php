@@ -30,6 +30,6 @@
             </div>
         </div>
     @empty
-        <p class="text-muted mb-0">No assignment history yet. Use "Assign to Sales Person" to assign this lead.</p>
+        <p class="text-muted mb-0">No assignment history yet. Use "Assign Lead" to assign a tele-caller and sales consultant.</p>
     @endforelse
 </div>

@@ -145,6 +145,36 @@ class Lead extends Model
         return $this->belongsToMany(Colour::class, 'lead_colour');
     }
 
+    // Assignment relationships
+    public function assignments()
+    {
+        return $this->hasMany(LeadAssignment::class);
+    }
+
+    public function teleCallers()
+    {
+        return $this->belongsToMany(User::class, 'lead_assignments')
+            ->withPivot('assignment_type', 'assigned_by')
+            ->wherePivot('assignment_type', 'tele_caller');
+    }
+
+    public function salesConsultants()
+    {
+        return $this->belongsToMany(User::class, 'lead_assignments')
+            ->withPivot('assignment_type', 'assigned_by')
+            ->wherePivot('assignment_type', 'sales_consultant');
+    }
+
+    public function primaryTeleCaller()
+    {
+        return $this->teleCallers->first();
+    }
+
+    public function primarySalesConsultant()
+    {
+        return $this->salesConsultants->first();
+    }
+
     // Exchange vehicle relationships
     public function exchangeMake()
     {

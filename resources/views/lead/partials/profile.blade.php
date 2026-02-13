@@ -95,15 +95,30 @@
                 <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
             </tr>
             <tr>
-                <td class="fw-bold">Sales Consultant:</td>
+                <td class="fw-bold">Tele-caller:</td>
                 <td>
-                    @if($lead->assignedUser)
-                        {{ $lead->assignedUser->name }}
-                        @if($lead->assignedUser->email)
-                            <small class="text-muted">({{ $lead->assignedUser->email }})</small>
+                    @php $teleCaller = $lead->primaryTeleCaller(); @endphp
+                    @if($teleCaller)
+                        {{ $teleCaller->name }}
+                        @if($teleCaller->email)
+                            <small class="text-muted">({{ $teleCaller->email }})</small>
                         @endif
                     @else
                         <span class="text-muted">Unassigned</span>
+                    @endif
+                </td>
+            </tr>
+            <tr>
+                <td class="fw-bold">Sales Consultant:</td>
+                <td>
+                    @php $salesConsultant = $lead->primarySalesConsultant(); @endphp
+                    @if($salesConsultant)
+                        {{ $salesConsultant->name }}
+                        @if($salesConsultant->email)
+                            <small class="text-muted">({{ $salesConsultant->email }})</small>
+                        @endif
+                    @else
+                        <span class="text-muted">Not assigned</span>
                     @endif
                 </td>
             </tr>

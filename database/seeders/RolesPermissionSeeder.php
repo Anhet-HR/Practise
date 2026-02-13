@@ -169,7 +169,7 @@ class RolesPermissionSeeder extends Seeder
      * 🔹 Step 3: Create roles
      */
     $superAdmin = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => $guard]);
-    $admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => $guard]);
+    $teleCaller = Role::firstOrCreate(['name' => 'tele-caller', 'guard_name' => $guard]);
     $manager = Role::firstOrCreate(['name' => 'manager', 'guard_name' => $guard]);
     $salesConsultant = Role::firstOrCreate(['name' => 'sales-consultant', 'guard_name' => $guard]);
     $viewer = Role::firstOrCreate(['name' => 'viewer', 'guard_name' => $guard]);
@@ -181,8 +181,8 @@ class RolesPermissionSeeder extends Seeder
     // Superadmin → ALL permissions
     $superAdmin->syncPermissions(Permission::all());
 
-    // Admin → User & role management, companies, locations, masters
-    $admin->syncPermissions([
+    // Tele-caller → User & role management, companies, locations, masters, lead assignment
+    $teleCaller->syncPermissions([
       'roles:view',
       'roles:create',
       'roles:edit',

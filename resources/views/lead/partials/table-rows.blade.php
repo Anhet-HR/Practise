@@ -24,7 +24,22 @@
         <td>{{ $lead->company?->name ?? '-' }}</td>
         <td>{{ $lead->city ?? '-' }}</td>
         <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
-        <td>{{ $lead->assignedUser?->name ?? '-' }}</td>
+        <td>
+            @php $teleCaller = $lead->primaryTeleCaller(); @endphp
+            @if($teleCaller)
+                {{ $teleCaller->name }}
+            @else
+                <span class="text-muted">Unassigned</span>
+            @endif
+        </td>
+        <td>
+            @php $salesConsultant = $lead->primarySalesConsultant(); @endphp
+            @if($salesConsultant)
+                {{ $salesConsultant->name }}
+            @else
+                <span class="text-muted">Not set</span>
+            @endif
+        </td>
         <td>
             @if($lead->status === 'closed')
                 <span class="badge bg-label-danger">Closed</span>
@@ -52,8 +67,8 @@
                     </a>
                     @endcan
                     @can('leads:assign')
-                    <a class="dropdown-item assign-lead-btn" href="javascript:void(0)" data-lead-id="{{ $lead->id }}" data-lead-company-id="{{ $lead->company_id ?? '' }}" data-lead-location-id="{{ $lead->location_id ?? '' }}">
-                        <i class='bx bx-user-check me-1'></i> Assign to Sales Person
+                    <a class="dropdown-item assign-lead-btn" href="javascript:void(0)" data-lead-id="{{ $lead->id }}" data-lead-company-id="{{ $lead->company_id ?? '' }}" data-lead-location-id="{{ $lead->location_id ?? '' }}" data-lead-tele-caller-id="{{ $lead->primaryTeleCaller()?->id ?? '' }}" data-lead-sales-consultant-id="{{ $lead->primarySalesConsultant()?->id ?? '' }}" data-current-user-id="{{ auth()->id() }}">
+                        <i class='bx bx-user-check me-1'></i> Assign Lead
                     </a>
                     @endcan
                     @can('leads:delete')
@@ -71,6 +86,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="12" class="text-center">No leads found</td>
+        <td colspan="13" class="text-center">No leads found</td>
     </tr>
 @endforelse

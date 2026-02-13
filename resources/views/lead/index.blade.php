@@ -72,14 +72,15 @@
                     <th>COMPANY</th>
                     <th>CITY</th>
                     <th>NEXT FOLLOW UP</th>
-                    <th>ASSIGNED TO</th>
+                    <th>TELE-CALLER</th>
+                    <th>SALES CONSULTANT</th>
                     <th>ACTIVE STATUS</th>
                     <th width="120">ACTION</th>
                 </tr>
             </thead>
             <tbody id="leadsTableBody">
                 <tr>
-                    <td colspan="12" class="text-center">
+                    <td colspan="13" class="text-center">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
@@ -94,7 +95,7 @@
     </div>
 </div>
 
-@can('leads:edit')
+@can('leads:assign')
 @include('lead.partials.assign-modal', ['companies' => $companies ?? collect()])
 @endcan
 @endsection
@@ -203,19 +204,31 @@ $(document).ready(function() {
         }
     });
 
+    const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
+
     // Assign Lead Modal (delegated - rows loaded via AJAX)
     $(document).on('click', '.assign-lead-btn', function(e) {
         e.preventDefault();
         const leadId = $(this).data('lead-id');
         const leadCompanyId = $(this).data('lead-company-id') || '';
         const leadLocationId = $(this).data('lead-location-id') || '';
+        const leadTeleCallerId = $(this).data('lead-tele-caller-id') || '';
+        const leadSalesConsultantId = $(this).data('lead-sales-consultant-id') || '';
+        const currentUserId = $(this).data('current-user-id') || '';
         if (!leadId) return;
         $('#assignLeadId').val(leadId);
         $('#assignModalError').addClass('d-none').text('');
         $('#assignModalNoCompany').addClass('d-none');
         $('#assignLocationId').html('<option value="">Select Location first</option>').prop('disabled', true);
-        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
+        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
+
+        // Prefill tele-caller and sales consultant for super admin or assigned tele-caller once dropdowns load
+        window.assignLeadCurrentUserId = currentUserId;
+        window.assignLeadPreload = (leadTeleCallerId || leadSalesConsultantId)
+            ? { teleCallerId: leadTeleCallerId, salesConsultantId: leadSalesConsultantId }
+            : null;
 
         if (leadCompanyId) {
             $('#assignCompanyId').val(leadCompanyId);
@@ -237,8 +250,9 @@ $(document).ready(function() {
         $('#assignModalNoCompany').addClass('d-none');
         $('#assignModalError').addClass('d-none');
         const companyId = $(this).val();
-        $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', !companyId);
-        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', true);
+        $('#assignLocationId').html('<option value=\"\">Select Location</option>').prop('disabled', !companyId);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
+        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
         if (companyId) {
             $('#assignLocationId').html('<option value="">Loading...</option>');
@@ -253,27 +267,56 @@ $(document).ready(function() {
         }
     });
 
-    // Location -> Sales Person cascade
+    // Location -> Tele-caller & Sales Consultant cascade
     $('#assignLocationId').on('change', function() {
         const locationId = $(this).val();
-        $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', !locationId);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', !locationId);
+        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
         $('#assignSubmitBtn').prop('disabled', true);
         if (locationId) {
-            $('#assignAssignedTo').html('<option value="">Loading...</option>');
-            $.get('/leads/ajax/sales-consultants/' + locationId, function(data) {
-                $('#assignAssignedTo').html('<option value="">Select Sales Person</option>').prop('disabled', false);
-                data.forEach(function(c) {
-                    $('#assignAssignedTo').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
+            $('#assignTeleCallerId').html('<option value=\"\">Loading...</option>');
+            $('#assignSalesConsultantId').html('<option value=\"\">Loading...</option>');
+            $.get('/leads/ajax/assignable-users/' + locationId, function(data) {
+                $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', false);
+                (data.tele_callers || []).forEach(function(c) {
+                    $('#assignTeleCallerId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
                 });
+
+                $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', false);
+                (data.sales_consultants || []).forEach(function(c) {
+                    $('#assignSalesConsultantId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
+                });
+
+                // Prefill for super admin or assigned tele-caller when lead already has assignments
+                var shouldPreload = window.assignLeadPreload && (isSuperAdmin || (window.assignLeadCurrentUserId && String(window.assignLeadPreload.teleCallerId) === String(window.assignLeadCurrentUserId)));
+                if (shouldPreload) {
+                    if (window.assignLeadPreload.teleCallerId) $('#assignTeleCallerId').val(window.assignLeadPreload.teleCallerId);
+                    if (window.assignLeadPreload.salesConsultantId) $('#assignSalesConsultantId').val(window.assignLeadPreload.salesConsultantId);
+                    $('#assignTeleCallerId, #assignSalesConsultantId').trigger('change');
+                    window.assignLeadPreload = null;
+                }
             }).fail(function() {
-                $('#assignAssignedTo').html('<option value="">Error loading sales persons</option>');
+                $('#assignTeleCallerId').html('<option value=\"\">Error loading tele-callers</option>');
+                $('#assignSalesConsultantId').html('<option value=\"\">Error loading sales consultants</option>');
             });
         }
     });
 
-    // Enable Assign button when all three selected
-    $(document).on('change', '#assignLocationId, #assignAssignedTo, #assignCompanyId', function() {
-        const ok = $('#assignCompanyId').val() && $('#assignLocationId').val() && $('#assignAssignedTo').val();
+    // Enable Assign button
+    $(document).on('change', '#assignLocationId, #assignTeleCallerId, #assignSalesConsultantId, #assignCompanyId', function() {
+        const hasCompany = $('#assignCompanyId').val();
+        const hasLocation = $('#assignLocationId').val();
+        const teleCallerId = $('#assignTeleCallerId').val();
+        const salesConsultantId = $('#assignSalesConsultantId').val();
+
+        // Super admin: require tele-caller, sales consultant optional
+        // Others: require sales consultant (tele-caller already fixed by super admin)
+        let ok = false;
+        if (isSuperAdmin) {
+            ok = !!(hasCompany && hasLocation && teleCallerId);
+        } else {
+            ok = !!(hasCompany && hasLocation && salesConsultantId);
+        }
         $('#assignSubmitBtn').prop('disabled', !ok);
     });
 
@@ -282,12 +325,13 @@ $(document).ready(function() {
         const leadId = $('#assignLeadId').val();
         const companyId = $('#assignCompanyId').val();
         const locationId = $('#assignLocationId').val();
-        const assignedTo = $('#assignAssignedTo').val();
+        const teleCallerId = $('#assignTeleCallerId').val();
+        const salesConsultantId = $('#assignSalesConsultantId').val();
         if (!companyId) {
             $('#assignModalError').text('Please select a company.').removeClass('d-none');
             return;
         }
-        if (!leadId || !locationId || !assignedTo) return;
+        if (!leadId || !locationId) return;
         const $btn = $(this);
         $btn.prop('disabled', true);
         $('#assignModalError').addClass('d-none');
@@ -298,7 +342,8 @@ $(document).ready(function() {
                 _token: $('meta[name="csrf-token"]').attr('content'),
                 company_id: companyId,
                 location_id: locationId,
-                assigned_to: assignedTo
+                tele_caller_id: teleCallerId,
+                sales_consultant_id: salesConsultantId
             },
             success: function(res) {
                 if (res.success) {

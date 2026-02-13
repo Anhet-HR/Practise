@@ -1,10 +1,10 @@
-{{-- Assign to Sales Person Modal - requires $companies to be passed --}}
+{{-- Assign Lead Modal - Tele-caller and Sales Consultant (requires $companies to be passed) --}}
 <div class="modal fade" id="assignLeadModal" tabindex="-1" aria-labelledby="assignLeadModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="assignLeadModalLabel">
-                    <i class='bx bx-user-check me-2'></i>Assign to Sales Person
+                    <i class='bx bx-user-check me-2'></i>Assign Lead
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -30,9 +30,18 @@
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Sales Person <span class="text-danger">*</span></label>
-                    <select id="assignAssignedTo" class="form-select" required disabled>
-                        <option value="">Select Sales Person</option>
+                    <label class="form-label">Tele-caller <span class="text-danger">*</span></label>
+                    <select id="assignTeleCallerId" class="form-select" required disabled>
+                        <option value="">Select Tele-caller</option>
+                    </select>
+                    <small class="text-muted d-block mt-1">
+                        Every lead must have at least one tele-caller.
+                    </small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Sales Consultant</label>
+                    <select id="assignSalesConsultantId" class="form-select" disabled>
+                        <option value="">Select Sales Consultant (optional)</option>
                     </select>
                 </div>
             </div>

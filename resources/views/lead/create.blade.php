@@ -487,16 +487,6 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label">Sales Consultant</label>
-                                <select name="assigned_to" id="assigned_to" class="form-select @error('assigned_to') is-invalid @enderror">
-                                    <option value="">Select Sales Consultant</option>
-                                </select>
-                                @error('assigned_to')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
-
-                            <div class="col-md-6">
                                 <label class="form-label">Status <span class="text-danger">*</span></label>
                                 <select name="status" class="form-select @error('status') is-invalid @enderror" required>
                                     {{-- "Inactive" is used as Draft; default to Active so leads are not auto-saved as draft --}}
@@ -995,26 +985,11 @@ $(document).ready(function() {
     $('#company_id').change(function() {
         const companyId = $(this).val();
         $('#location_id').html('<option value="">Select Location</option>');
-        $('#assigned_to').html('<option value="">Select Sales Consultant</option>');
 
         if (companyId) {
             $.get('/leads/ajax/locations/' + companyId, function(data) {
                 data.forEach(function(location) {
                     $('#location_id').append('<option value="' + location.id + '">' + location.name + (location.state ? ', ' + location.state : '') + '</option>');
-                });
-            });
-        }
-    });
-
-    // Location -> Sales Consultant
-    $('#location_id').change(function() {
-        const locationId = $(this).val();
-        $('#assigned_to').html('<option value="">Select Sales Consultant</option>');
-
-        if (locationId) {
-            $.get('/leads/ajax/sales-consultants/' + locationId, function(data) {
-                data.forEach(function(consultant) {
-                    $('#assigned_to').append('<option value="' + consultant.id + '">' + consultant.name + ' (' + consultant.email + ')</option>');
                 });
             });
         }
