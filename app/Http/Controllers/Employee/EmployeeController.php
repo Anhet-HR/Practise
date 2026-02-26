@@ -210,7 +210,6 @@ class EmployeeController extends Controller
             ],
             'designation_id'  => 'required|exists:designations,id',
             'reporting_status' => 'required|boolean',
-            'segment_id'      => 'required|exists:segments,id',
             'is_user'         => 'nullable|in:yes,no',
             'role_id'         => 'nullable|exists:roles,id',
             'password'        => 'nullable|min:8',
@@ -223,6 +222,7 @@ class EmployeeController extends Controller
         if ($request->reporting_status == 0) {
             $rules = array_merge($rules, [
                 'company_id'           => 'required|exists:companies,id',
+                'segment_id'           => 'required|exists:segments,id',
                 'department_id'        => 'required|array',
                 'department_id.*'      => 'exists:departments,id',
                 'dealer_location_id'   => 'required|array',
@@ -434,7 +434,6 @@ class EmployeeController extends Controller
             ],
             'designation_id'  => 'required|exists:designations,id',
             'reporting_status' => 'required|boolean',
-            'segment_id'      => 'required|exists:segments,id',
             'is_user'         => 'nullable|in:yes,no',
             'role_id'         => 'nullable|exists:roles,id',
             'password'        => 'nullable|min:8',
@@ -446,6 +445,7 @@ class EmployeeController extends Controller
         if ($request->reporting_status == 0) {
             $rules = array_merge($rules, [
                 'company_id'           => 'required|exists:companies,id',
+                'segment_id'           => 'required|exists:segments,id',
                 'department_id'        => 'required|array',
                 'department_id.*'      => 'exists:departments,id',
                 'dealer_location_id'   => 'required|array',
