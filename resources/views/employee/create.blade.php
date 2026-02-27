@@ -149,9 +149,8 @@
                             class="form-control @error('email') is-invalid @enderror"
                             value="{{ old('email') }}"
                             placeholder="Enter Email"
-
                         >
-                        @error('mobile_number')
+                        @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
@@ -170,7 +169,7 @@
                             <option value="">Select Designation</option>
                             @foreach($designations as $designation)
                                 <option value="{{ $designation->id }}"
-                                    {{ old('designation_id') == 'active' ? 'selected' : '' }}>
+                                    {{ old('designation_id') == $designation->id ? 'selected' : '' }}>
                                     {{ $designation->designation_name }}
                                 </option>
                             @endforeach
@@ -192,6 +191,7 @@
                                 type="checkbox"
                                 id="reporting_status"
                                 value="1"
+                                {{ old('reporting_status') == 1 ? 'checked' : '' }}
                                 style="width:40px;height:20px;cursor:pointer;">
                             </div>
                         </div>
@@ -204,20 +204,23 @@
                     <div class="col-md-4">
                         <label class="form-label form-label-required">Is User <span class="text-danger">*</span></label>
                         <select class="form-select" name="is_user" id="is_user">
-                            <option value="no">No</option>
-                            <option value="yes">Yes</option>
+                            <option value="no" {{ old('is_user', 'no') == 'no' ? 'selected' : '' }}>No</option>
+                            <option value="yes" {{ old('is_user') == 'yes' ? 'selected' : '' }}>Yes</option>
                         </select>
                     </div>
 
                     <div class="col-md-4 d-none" id="password_div">
                         <label class="form-label form-label-required">Password <span class="text-danger">*</span></label>
                         <div class="input-group">
-                            <input type="password" name="password" id="emp_password" class="form-control">
+                            <input type="password" name="password" id="emp_password" class="form-control @error('password') is-invalid @enderror">
                             <button class="btn btn-outline-secondary" type="button" id="toggleEmpPassword">
                                 <i class="bx bx-hide" id="empPasswordIcon"></i>
                             </button>
                         </div>
                         <div class="form-text">Password must be at least 8 characters</div>
+                        @error('password')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="col-md-4 mb-3 d-none" id="role">
@@ -232,7 +235,7 @@
                             <option value="">Select Role</option>
                             @foreach($roles as $role)
                                 <option value="{{ $role->id }}"
-                                    {{ old('role_id') }}>
+                                    {{ old('role_id') == $role->id ? 'selected' : '' }}>
                                     {{ $role->name }}
                                 </option>
                             @endforeach
@@ -277,7 +280,7 @@
                             <option value="">Select Company</option>
                             @foreach($companies as $company)
                                 <option value="{{ $company->id }}"
-                                    {{ old('company_id') == 'active' ? 'selected' : '' }}>
+                                    {{ old('company_id') == $company->id ? 'selected' : '' }}>
                                     {{ $company->name }}
                                 </option>
                             @endforeach
@@ -319,7 +322,7 @@
                             <option value="">Select Segment</option>
                             @foreach($segments as $segment)
                                 <option value="{{ $segment->id }}"
-                                    {{ old('segment_id', )}}>
+                                    {{ old('segment_id') == $segment->id ? 'selected' : '' }}>
                                     {{ $segment->name }}
                                 </option>
                             @endforeach
@@ -425,6 +428,20 @@
     document.getElementById('is_user').addEventListener('change', function () {
         document.getElementById('password_div').classList.toggle('d-none', this.value !== 'yes');
         document.getElementById('role').classList.toggle('d-none', this.value !== 'yes');
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const isUserSelect = document.getElementById('is_user');
+        if (isUserSelect && isUserSelect.value === 'yes') {
+            document.getElementById('password_div').classList.remove('d-none');
+            document.getElementById('role').classList.remove('d-none');
+        }
+
+        const reportingStatus = document.getElementById('reporting_status');
+        if (reportingStatus && reportingStatus.checked) {
+            document.getElementById('organization').classList.add('d-none');
+            document.getElementById('organization_title').classList.add('d-none');
+        }
     });
 
     const toggleEmpPassword = document.getElementById('toggleEmpPassword');
@@ -667,17 +684,13 @@ function initializeEmployeeCreatePage() {
     @endif
 
     $('#reporting_status').on('change', function () {
-
         if ($(this).is(':checked')) {
-            // checked → keep hidden
             $('#organization').addClass('d-none');
             $('#organization_title').addClass('d-none');
         } else {
-            // unchecked → show
             $('#organization').removeClass('d-none');
             $('#organization_title').removeClass('d-none');
         }
-
     });
 }
 </script>

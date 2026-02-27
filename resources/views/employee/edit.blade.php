@@ -40,6 +40,7 @@
         <div class="form-container">
             <form action="{{ route('employee.update',$employee->id) }}" method="POST">
                 @csrf
+                @method('PUT')
 
                 @if ($errors->any())
                     <div class="alert alert-danger">
@@ -148,7 +149,7 @@
                             class="form-control @error('email') is-invalid @enderror"
                             value="{{ old('email',$employee->email) }}"
                             placeholder="Enter Email">
-                        @error('mobile_number')
+                        @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
@@ -163,7 +164,7 @@
                             <option value="">Select Designation</option>
                             @foreach($designations as $designation)
                                 <option value="{{ $designation->id }}"
-                                     {{ old('designation', $employee->designation_id ?? '') == $designation->id ? 'selected' : '' }}>
+                                     {{ old('designation_id', $employee->designation_id ?? '') == $designation->id ? 'selected' : '' }}>
                                     {{ $designation->designation_name }}
                                 </option>
                             @endforeach
@@ -210,12 +211,15 @@
                     <div class="col-md-4 {{ old('is_user', $employee->is_user ?? '') == 'yes' ? '' : 'd-none' }}" id="password_div">
                         <label class="form-label form-label-required">Password <span class="text-danger">*</span></label>
                         <div class="input-group">
-                            <input type="password" name="password" id="emp_password" class="form-control">
+                            <input type="password" name="password" id="emp_password" class="form-control @error('password') is-invalid @enderror">
                             <button class="btn btn-outline-secondary" type="button" id="toggleEmpPassword">
                                 <i class="bx bx-hide" id="empPasswordIcon"></i>
                             </button>
                         </div>
                         <div class="form-text">Password must be at least 8 characters</div>
+                        @error('password')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="col-md-4 mb-3 {{ old('is_user', $employee->is_user ?? '') == 'yes' ? '' : 'd-none' }}" id="role">
@@ -257,8 +261,7 @@
                             type="date"
                             name="left_date"
                             class="form-control @error('left_date') is-invalid @enderror"
-                            value="{{ old('left_date',date('Y-m-d')) }}"
-
+                            value="{{ old('left_date', optional($employee->left_date)->format('Y-m-d')) }}"
                         >
                         @error('left_date')
                             <div class="invalid-feedback">{{ $message }}</div>

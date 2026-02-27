@@ -234,9 +234,10 @@ class EmployeeController extends Controller
             ]);
         }
 
-        // If employee is a user, role is required
+        // If employee is a user, role and password are required
         if ($request->is_user === 'yes') {
             $rules['role_id'] = 'required|exists:roles,id';
+            $rules['password'] = 'required|min:8';
         }
 
         $validated = $request->validate($rules);
@@ -269,9 +270,7 @@ class EmployeeController extends Controller
                 $user = User::create([
                     'name'             => $validated['employee_name'],
                     'email'            => $validated['email'],
-                    'password'         => $request->password
-                        ? Hash::make($request->password)
-                        : null,
+                    'password'         => Hash::make($validated['password']),
                     'is_user'          => 'yes',
                     'role_id'          => $request->role_id,
                     'reporting_status' => $request->boolean('reporting_status'),
@@ -459,6 +458,7 @@ class EmployeeController extends Controller
 
         if ($request->is_user === 'yes') {
             $rules['role_id'] = 'required|exists:roles,id';
+            $rules['password'] = 'required|min:8';
         }
 
         $validated = $request->validate($rules);
