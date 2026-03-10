@@ -127,6 +127,7 @@ class RolesPermissionSeeder extends Seeder
       'employee:view',
       'employee:create',
       'employee:edit',
+      'employee:delete',
 
       // Lead Management
       'leads:view',
@@ -211,6 +212,7 @@ class RolesPermissionSeeder extends Seeder
       'employee:view',
       'employee:create',
       'employee:edit',
+      'employee:delete',
       'leads:view',
       'leads:create',
       'leads:edit',

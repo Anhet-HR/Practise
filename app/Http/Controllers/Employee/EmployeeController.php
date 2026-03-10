@@ -295,6 +295,50 @@ class EmployeeController extends Controller
             ->with('success', 'Employee created successfully');
     }
 
+    public function show(Employee $employee)
+    {
+        $employee->load([
+            'company',
+            'segment',
+            'designation',
+            'user',
+            'user.roles',
+        ]);
+
+        $departmentIds   = $employee->department_id ?? [];
+        $locationIds     = $employee->dealer_location_id ?? [];
+        $subsegmentIds   = $employee->subsegment_id ?? [];
+        $reportingToIds  = $employee->reporting_to ?? [];
+
+        $departments    = Department::whereIn('id', $departmentIds)->pluck('department_name')->toArray();
+        $dealerLocations = DealerLocation::whereIn('id', $locationIds)->pluck('name')->toArray();
+        $subsegments    = SubSegment::whereIn('id', $subsegmentIds)->pluck('subsegment_name')->toArray();
+        $reportingTo     = Employee::whereIn('id', $reportingToIds)->pluck('employee_name', 'id')->toArray();
+
+        return view('employee.show', compact(
+            'employee',
+            'departments',
+            'dealerLocations',
+            'subsegments',
+            'reportingTo'
+        ));
+    }
+
+    public function destroy(Employee $employee)
+    {
+        DB::transaction(function () use ($employee) {
+            $user = $employee->user;
+            $employee->delete();
+            if ($user) {
+                $user->delete();
+            }
+        });
+
+        return redirect()
+            ->route('employee.index')
+            ->with('success', 'Employee deleted successfully.');
+    }
+
     public function edit(Employee $employee)
     {
         $employee->load(['company', 'segment', 'designation', 'user']);
@@ -591,15 +635,15 @@ class EmployeeController extends Controller
         return response()->json($employees);
     }
 
-    // public function byMultipleCompanies(Request $request)
-    // {
-    //     $companyIds = $request->company_ids;
+    public function byMultipleCompanies(Request $request)
+    {
+        $companyIds = $request->company_ids ?? [];
 
-    //     $companies = Company::with('dealerLocations')
-    //         ->whereIn('id', $companyIds)
-    //         ->get();
+        $companies = Company::with('dealerLocations')
+            ->whereIn('id', $companyIds)
+            ->get();
 
-    //     return response()->json($companies);
-    // }
+        return response()->json($companies);
+    }
 
 }

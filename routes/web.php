@@ -73,17 +73,20 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/', [Analytics::class, 'index'])->name('dashboard');
 
     // ========== COMPANY MASTER ==========
-
     Route::prefix('companies')->name('companies.')->group(function () {
-
         Route::get('/', [CompanyController::class, 'index'])->name('index')->middleware('permission:companies:view');
         Route::get('/create', [CompanyController::class, 'create'])->name('create')->middleware('permission:companies:create');
         Route::post('/', [CompanyController::class, 'store'])->name('store')->middleware('permission:companies:create');
+            Route::get('/import/template', [CompanyController::class, 'downloadImportTemplate'])
+                ->name('import.template')
+                ->middleware('permission:companies:create');
+            Route::post('/import', [CompanyController::class, 'import'])
+                ->name('import')
+                ->middleware('permission:companies:create');
         Route::get('/{company}', [CompanyController::class, 'show'])->name('show')->middleware('permission:companies:view');
         Route::get('/{company}/edit', [CompanyController::class, 'edit'])->name('edit')->middleware('permission:companies:edit');
         Route::put('/{company}', [CompanyController::class, 'update'])->name('update')->middleware('permission:companies:edit');
         Route::delete('/{company}', [CompanyController::class, 'destroy'])->name('destroy')->middleware('permission:companies:delete');
-
     });
 
     // =============== Roles And Permisson Routes ================
@@ -139,6 +142,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [DealerLocationController::class, 'index'])->name('index')->middleware('permission:dealer-locations:view');
         Route::get('create', [DealerLocationController::class, 'create'])->name('create')->middleware('permission:dealer-locations:create');
         Route::post('/', [DealerLocationController::class, 'store'])->name('store')->middleware('permission:dealer-locations:create');
+        Route::get('import/template', [DealerLocationController::class, 'downloadImportTemplate'])->name('import.template')->middleware('permission:dealer-locations:create');
+        Route::post('import', [DealerLocationController::class, 'import'])->name('import')->middleware('permission:dealer-locations:create');
         Route::get('/{dealerLocation}', [DealerLocationController::class, 'show'])->name('show')->middleware('permission:dealer-locations:view');
         Route::get('/{dealerLocation}/edit', [DealerLocationController::class, 'edit'])->name('edit')->middleware('permission:dealer-locations:edit');
         Route::put('/{dealerLocation}', [DealerLocationController::class, 'update'])->name('update')->middleware('permission:dealer-locations:edit');
@@ -667,6 +672,14 @@ Route::middleware(['auth'])->group(function () {
             ->name('employeesByCompany')
             ->middleware('permission:employee:view');
 
+        Route::get('/by-multiple-companies', [EmployeeController::class, 'byMultipleCompanies'])
+            ->name('byMultipleCompanies')
+            ->middleware('permission:employee:view');
+
+        Route::get('/{employee}', [EmployeeController::class, 'show'])
+            ->name('show')
+            ->middleware('permission:employee:view');
+
         Route::get('/{employee}/edit', [EmployeeController::class, 'edit'])
             ->name('edit')
             ->middleware('permission:employee:edit');
@@ -675,6 +688,10 @@ Route::middleware(['auth'])->group(function () {
             ->name('update')
             ->middleware('permission:employee:edit');
 
+        Route::delete('/{employee}', [EmployeeController::class, 'destroy'])
+            ->name('destroy')
+            ->middleware('permission:employee:delete');
+
         Route::get('/{employee}/bySegment', [EmployeeController::class, 'getBySegment'])
             ->name('bySegment')
             ->middleware('permission:employee:view');
@@ -682,9 +699,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{employee}/byLocations', [EmployeeController::class, 'byLocations'])
             ->name('byLocations')
             ->middleware('permission:employee:view');
-
-        Route::get('by-multiple-companies', [EmployeeController::class, 'byMultipleCompanies'])
-            ->name('byMultipleCompanies')->middleware('permission:employee:view');
 
     });
 
