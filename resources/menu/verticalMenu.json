@@ -156,7 +156,7 @@
         {
           "url": "/leads/duplicates",
           "name": "Duplicate Leads",
-          "slug": "leads",
+          "slug": "leads.duplicates",
           "icon": "menu-icon icon-base bx bx-copy"
         }
       ]

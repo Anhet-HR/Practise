@@ -154,6 +154,7 @@ class RolesPermissionSeeder extends Seeder
       'leads:tags:view',
       'leads:tags:create',
       'leads:tags:delete',
+      'leads:duplicates:view',
     ];
 
     /**
@@ -338,6 +339,7 @@ class RolesPermissionSeeder extends Seeder
       'leads:tags:view',
       'leads:tags:create',
       'leads:tags:delete',
+      'leads:duplicates:view',
     ]);
 
     // Sales Consultant → Full lead management (own leads), no assign, no employee edit, master data view

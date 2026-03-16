@@ -794,8 +794,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/ajax/districts/{state}', [LeadController::class, 'getDistricts'])->name('ajax.districts')->middleware('permission:leads:view');
     Route::get('/ajax/cities/{district}', [LeadController::class, 'getCities'])->name('ajax.cities')->middleware('permission:leads:view');
 
-    Route::get('/duplicates', [DuplicateLeadController::class, 'index'])->name('duplicates.index')->middleware('permission:leads:view');
-    Route::get('/duplicates/{user}', [DuplicateLeadController::class, 'show'])->name('duplicates.show')->middleware('permission:leads:view');
+    Route::get('/duplicates', [DuplicateLeadController::class, 'index'])->name('duplicates.index')->middleware('permission:leads:duplicates:view');
+    Route::get('/duplicates/{user}', [DuplicateLeadController::class, 'show'])->name('duplicates.show')->middleware('permission:leads:duplicates:view');
 
     Route::get('/import/template', [LeadController::class, 'downloadImportTemplate'])->name('import.template')->middleware('permission:leads:create');
     Route::post('/import', [LeadController::class, 'import'])->name('import')->middleware('permission:leads:create');
