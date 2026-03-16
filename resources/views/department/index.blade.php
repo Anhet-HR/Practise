@@ -7,14 +7,58 @@
   Departments
 </h4>
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between">
-        <h5 class="mb-0">Department List</h5>
-        <a href="{{ route('department.create') }}" class="btn btn-primary">
-            Add Department
-        </a>
+@if (session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
+@endif
 
+@if (session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Department List</h5>
+        <div class="d-flex gap-2">
+            @can('department:create')
+                <a href="{{ route('department.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bx bx-download me-1"></i> Sample CSV
+                </a>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#departmentImportForm" aria-expanded="false" aria-controls="departmentImportForm">
+                    <i class="bx bx-upload me-1"></i> Bulk Import
+                </button>
+            @endcan
+            <a href="{{ route('department.create') }}" class="btn btn-primary btn-sm">
+                Add Department
+            </a>
+        </div>
+    </div>
+    @can('department:create')
+        <div class="collapse border-top" id="departmentImportForm">
+            <div class="card-body">
+                <form method="POST" action="{{ route('department.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                    @csrf
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-label" for="departmentImportFile">Select CSV file</label>
+                        <input id="departmentImportFile" type="file" name="file" accept=".csv,.txt" class="form-control" required>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                            <i class="bx bx-upload me-1"></i> Upload & Import
+                        </button>
+                    </div>
+                    <div class="col-12">
+                        <small class="text-muted">Only CSV files from the Sample CSV template are supported (columns: department_name, status).</small>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endcan
     <div class="table-responsive">
         <table class="table">
             <thead>

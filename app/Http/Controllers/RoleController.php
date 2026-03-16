@@ -51,6 +51,17 @@ class RoleController extends Controller
         return redirect()->route('roles.index')->with('success', 'Role created successfully with ' . count($permissions) . ' permissions assigned.');
     }
 
+    public function show(Role $role)
+    {
+        $role->load('permissions');
+        $permissionsGrouped = $role->permissions->groupBy(function ($p) {
+            $parts = explode(':', $p->name);
+            return $parts[0] ?? 'general';
+        });
+
+        return view('master.roles.show', compact('role', 'permissionsGrouped'));
+    }
+
     public function edit(Role $role)
     {
         // Prevent editing Super Admin role

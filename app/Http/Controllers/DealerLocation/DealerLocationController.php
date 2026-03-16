@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\DealerLocation;
 
 use App\Http\Controllers\Controller;
-use App\Models\DealerLocation;
+use App\Jobs\ProcessDealerLocationImport;
 use App\Models\Company;
+use App\Models\DealerLocation;
 use Illuminate\Http\Request;
 
 class DealerLocationController extends Controller
@@ -89,5 +90,69 @@ class DealerLocationController extends Controller
 
         return redirect()->route('dealer-locations.index')
             ->with('success', 'Dealer location deleted successfully.');
+    }
+
+    public function downloadImportTemplate()
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="dealer_location_import_sample.csv"',
+        ];
+
+        $callback = function () {
+            $handle = fopen('php://output', 'w');
+            $columns = [
+                'name',
+                'code',
+                'company_code',
+                'address',
+                'city',
+                'state',
+                'country',
+                'contact_number',
+                'email',
+                'status',
+            ];
+            fputcsv($handle, $columns);
+            // Example row: use a company code that exists in your system (e.g. MAH from Companies)
+            fputcsv($handle, [
+                'Chennai Main Branch',
+                'DL001',
+                'MAH',
+                '123 Gandhi Road',
+                'Chennai',
+                'Tamil Nadu',
+                'India',
+                '+91 9876543210',
+                'chennai@dealer.com',
+                'active',
+            ]);
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:10240',
+        ]);
+
+        $file = $request->file('file');
+        if (!$file->isValid()) {
+            return back()->with('error', 'Uploaded file is not valid.');
+        }
+
+        $storedPath = $file->store('imports/dealer-locations');
+        if ($storedPath === false) {
+            return back()->with('error', 'Unable to store uploaded file.');
+        }
+
+        $batchId = uniqid('dealer_location_import_', true);
+        ProcessDealerLocationImport::dispatch($storedPath, $batchId);
+
+        return redirect()->route('dealer-locations.index')
+            ->with('success', 'Import started. You can continue working while we process the file in the background.');
     }
 }

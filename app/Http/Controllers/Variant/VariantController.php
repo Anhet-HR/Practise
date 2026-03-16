@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Variant;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessVariantImport;
 use App\Models\Variant;
 use App\Models\VehicleModel;
 use App\Models\FuelType;
@@ -154,6 +155,37 @@ class VariantController extends Controller
 
         return redirect()->route('variants.index')
             ->with('success', 'Variant deleted successfully.');
+    }
+
+    public function downloadImportTemplate()
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="variant_import_sample.csv"',
+        ];
+        $callback = function () {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['vehicle_model_name', 'name', 'fuel_type_names', 'transmission_names', 'colour_names', 'status']);
+            fputcsv($handle, ['XUV700', 'AX7 Luxury', 'Petrol,Diesel', 'Automatic,Manual', 'Red,White', 'active']);
+            fclose($handle);
+        };
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate(['file' => 'required|file|mimes:csv,txt|max:10240']);
+        $file = $request->file('file');
+        if (!$file->isValid()) {
+            return back()->with('error', 'Uploaded file is not valid.');
+        }
+        $storedPath = $file->store('imports/variants');
+        if ($storedPath === false) {
+            return back()->with('error', 'Unable to store uploaded file.');
+        }
+        ProcessVariantImport::dispatch($storedPath, uniqid('variant_import_', true));
+        return redirect()->route('variants.index')
+            ->with('success', 'Import started. You can continue working while we process the file in the background.');
     }
 
     // AJAX method to get fuel types based on vehicle model

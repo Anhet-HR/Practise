@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Segment;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessSubSegmentImport;
 use App\Models\Segment;
 use App\Models\SubSegment;
 use Illuminate\Http\Request;
@@ -82,6 +83,38 @@ class SubSegmentController extends Controller
         $department->save();
 
         return response()->json(['success' => true]);
+    }
+
+    public function downloadImportTemplate()
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="subsegment_import_sample.csv"',
+        ];
+        $callback = function () {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['segment_code', 'subsegment_name', 'status']);
+            fputcsv($handle, ['SUV', 'Compact SUV', 'active']);
+            fputcsv($handle, ['SUV', 'Full Size SUV', 'active']);
+            fclose($handle);
+        };
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate(['file' => 'required|file|mimes:csv,txt|max:10240']);
+        $file = $request->file('file');
+        if (!$file->isValid()) {
+            return back()->with('error', 'Uploaded file is not valid.');
+        }
+        $storedPath = $file->store('imports/subsegment');
+        if ($storedPath === false) {
+            return back()->with('error', 'Unable to store uploaded file.');
+        }
+        ProcessSubSegmentImport::dispatch($storedPath, uniqid('subsegment_import_', true));
+        return redirect()->route('subsegment.index')
+            ->with('success', 'Import started. You can continue working while we process the file in the background.');
     }
 
 }

@@ -161,7 +161,6 @@
       "slug": [
         "employee",
         "roles",
-        "permissions",
         "branches"
       ],
       "submenu": [
@@ -174,11 +173,6 @@
           "url": "roles",
           "name": "Roles",
           "slug": "roles"
-        },
-        {
-          "url": "permissions",
-          "name": "Permissions",
-          "slug": "permissions"
         }
       ]
     }

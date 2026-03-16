@@ -502,7 +502,10 @@ class EmployeeController extends Controller
 
         if ($request->is_user === 'yes') {
             $rules['role_id'] = 'required|exists:roles,id';
-            $rules['password'] = 'required|min:8';
+            // Require password only when creating a new user account; when editing, empty = don't change password
+            if (! $user) {
+                $rules['password'] = 'required|min:8';
+            }
         }
 
         $validated = $request->validate($rules);
