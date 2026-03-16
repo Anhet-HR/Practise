@@ -32,9 +32,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Exception;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class LeadController extends Controller
 {
+    use AuthorizesRequests;
     /**
      * Display a listing of the resource.
      */
@@ -72,22 +74,38 @@ class LeadController extends Controller
                 'company'
             ]);
 
-            // Visibility: super admin sees all leads; others see only their leads and leads assigned to their direct reports
-            if (!Auth::user()->hasRole('superadmin')) {
-                $allowedUserIds = [Auth::id()];
-                $currentEmployeeId = Auth::user()->employee?->id;
-                if ($currentEmployeeId !== null) {
-                    $directReportUserIds = Employee::whereJsonContains('reporting_to', (int) $currentEmployeeId)
-                        ->where('is_user', 'yes')
-                        ->pluck('user_id')
-                        ->filter()
-                        ->unique()
-                        ->values()
-                        ->toArray();
-                    $allowedUserIds = array_merge($allowedUserIds, $directReportUserIds);
+            // Role-based lead visibility
+            $authUser = Auth::user();
+            if (!$authUser->hasRole('superadmin')) {
+                if ($authUser->hasRole('tele-caller')) {
+                    // Tele-caller: only leads where they are the assigned tele_caller
+                    $query->whereHas('assignments', function ($q) use ($authUser) {
+                        $q->where('user_id', $authUser->id)
+                          ->where('assignment_type', 'tele_caller');
+                    });
+                } elseif ($authUser->hasRole('manager')) {
+                    // Manager: own leads + leads of all direct reports (any assignment type)
+                    $allowedUserIds = $this->getAllowedUserIds($authUser);
+                    $query->whereHas('assignments', function ($q) use ($allowedUserIds) {
+                        $q->whereIn('user_id', $allowedUserIds);
+                    });
+                } elseif ($authUser->hasRole('sales-consultant')) {
+                    // Sales consultant: only leads where they appear in any assignment
+                    $query->whereHas('assignments', function ($q) use ($authUser) {
+                        $q->where('user_id', $authUser->id);
+                    });
+                } else {
+                    // viewer or any other role: no leads
+                    $query->whereRaw('1 = 0');
                 }
-                $query->whereHas('assignments', function ($q) use ($allowedUserIds) {
-                    $q->whereIn('user_id', $allowedUserIds);
+            }
+
+            // Exclude leads marked as duplicate — those are shown only in the Duplicate Leads section
+            $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
+            if ($duplicateStatusId) {
+                $query->where(function ($q) use ($duplicateStatusId) {
+                    $q->whereNull('lead_status_id')
+                      ->orWhere('lead_status_id', '!=', $duplicateStatusId);
                 });
             }
 
@@ -250,6 +268,21 @@ class LeadController extends Controller
 
             $lead = Lead::create($validated);
 
+            // Auto-detect duplicate: same mobile_no + vehicle_model_id combination already exists
+            if (!empty($validated['mobile_no']) && !empty($validated['vehicle_model_id'])) {
+                $existingDuplicate = Lead::where('mobile_no', $validated['mobile_no'])
+                    ->where('vehicle_model_id', $validated['vehicle_model_id'])
+                    ->where('id', '!=', $lead->id)
+                    ->exists();
+
+                if ($existingDuplicate) {
+                    $duplicateStatus = LeadStatus::where('name', 'duplicate')->first();
+                    if ($duplicateStatus) {
+                        $lead->update(['lead_status_id' => $duplicateStatus->id]);
+                    }
+                }
+            }
+
             // Initial tele-caller assignment: creator as tele-caller (optional / best-effort).
             $creator = Auth::user();
             if ($creator && ($creator->hasRole('tele-caller') || $creator->hasRole('superadmin'))) {
@@ -305,6 +338,8 @@ class LeadController extends Controller
      */
     public function show(Lead $lead)
     {
+        $this->authorize('view', $lead);
+
         try {
             $lead->load([
                 'leadType',
@@ -343,36 +378,52 @@ class LeadController extends Controller
      */
     public function edit(Lead $lead)
     {
+        $this->authorize('update', $lead);
+
         try {
-            $enquiryTypes = EnquiryType::all();
-            $leadTypes = LeadType::all();
-            $leadSources = LeadSource::all();
-            $leadStatuses = LeadStatus::all();
-            $segments = Segment::active()->get();
-            $companies = Company::active()->get();
-            $states = State::active()->orderBy('name')->get();
-            $makes = Make::where('status', 'active')->orderBy('name')->get();
-            $fuelTypes = FuelType::active()->orderBy('name')->get();
-            $statusSources = StatusSource::with('leadStatus')->get();
+            $lead->load(['variants', 'fuelTypes', 'transmissions', 'colours', 'salesConsultants']);
 
-            // Load sub-segments if segment is selected
-            $subSegments = $lead->segment_id ? SubSegment::where('segment_id', $lead->segment_id)->get() : collect();
+            return view('lead.edit', $this->getEditFormData($lead));
+        } catch (Exception $e) {
+            Log::error('Error loading lead edit form: ' . $e->getMessage());
+            return redirect()->route('leads.index')->with('error', 'Unable to load edit form. Please try again later.');
+        }
+    }
 
-            // Load vehicle models if sub-segment is selected
-            $vehicleModels = $lead->sub_segment_id ? VehicleModel::where('segment_id', $lead->segment_id)->active()->get() : collect();
+    private function getEditFormData(Lead $lead): array
+    {
+        return array_merge(
+            ['lead' => $lead],
+            $this->getLeadContextData($lead),
+            $this->getLeadMasterData()
+        );
+    }
 
-            // Load variants if vehicle model is selected
-            $variants = $lead->vehicle_model_id ? Variant::where('vehicle_model_id', $lead->vehicle_model_id)->active()->get() : collect();
+    private function getLeadContextData(Lead $lead): array
+    {
+        return [
+            'subSegments'      => $lead->segment_id       ? SubSegment::where('segment_id', $lead->segment_id)->get()                        : collect(),
+            'vehicleModels'    => $lead->sub_segment_id   ? VehicleModel::where('segment_id', $lead->segment_id)->active()->get()            : collect(),
+            'variants'         => $lead->vehicle_model_id ? Variant::where('vehicle_model_id', $lead->vehicle_model_id)->active()->get()     : collect(),
+            'locations'        => $lead->company_id       ? DealerLocation::where('company_id', $lead->company_id)->get()                    : collect(),
+            'salesConsultants' => $lead->location_id      ? $this->getSalesConsultantsForLocation($lead->location_id)                        : collect(),
+        ];
+    }
 
-            // Load locations if company is selected
-            $locations = $lead->company_id ? DealerLocation::where('company_id', $lead->company_id)->get() : collect();
-
-
-            // Load sales consultants if location is selected (super admin: all; others: reporting persons only)
-            $salesConsultants = $lead->location_id ? $this->getSalesConsultantsForLocation($lead->location_id) : collect();
-
-            // Occupation types (static array)
-            $occupationTypes = [
+    private function getLeadMasterData(): array
+    {
+        return [
+            'enquiryTypes'    => EnquiryType::all(),
+            'leadTypes'       => LeadType::all(),
+            'leadSources'     => LeadSource::all(),
+            'leadStatuses'    => LeadStatus::all(),
+            'segments'        => Segment::active()->get(),
+            'companies'       => Company::active()->get(),
+            'states'          => State::active()->orderBy('name')->get(),
+            'makes'           => Make::where('status', 'active')->orderBy('name')->get(),
+            'fuelTypes'       => FuelType::active()->orderBy('name')->get(),
+            'statusSources'   => StatusSource::with('leadStatus')->get(),
+            'occupationTypes' => [
                 'Salaried - Private',
                 'Salaried - Government',
                 'Self Employed',
@@ -381,35 +432,9 @@ class LeadController extends Controller
                 'Retired',
                 'Student',
                 'Homemaker',
-                'Other'
-            ];
-
-            // Load existing multi-select values and assignment (for correct Sales Consultant selection)
-            $lead->load(['variants', 'fuelTypes', 'transmissions', 'colours', 'salesConsultants']);
-
-            return view('lead.edit', compact(
-                'lead',
-                'enquiryTypes',
-                'leadTypes',
-                'leadSources',
-                'leadStatuses',
-                'segments',
-                'subSegments',
-                'vehicleModels',
-                'variants',
-                'companies',
-                'locations',
-                'salesConsultants',
-                'occupationTypes',
-                'states',
-                'makes',
-                'fuelTypes',
-                'statusSources'
-            ));
-        } catch (Exception $e) {
-            Log::error('Error loading lead edit form: ' . $e->getMessage());
-            return redirect()->route('leads.index')->with('error', 'Unable to load edit form. Please try again later.');
-        }
+                'Other',
+            ],
+        ];
     }
 
     /**
@@ -417,6 +442,8 @@ class LeadController extends Controller
      */
     public function update(Request $request, Lead $lead)
     {
+        $this->authorize('update', $lead);
+
         try {
             $validated = $request->validate([
                 // Page 1 - Customer Details
@@ -518,6 +545,8 @@ class LeadController extends Controller
      */
     public function destroy(Lead $lead)
     {
+        $this->authorize('delete', $lead);
+
         try {
             $lead->delete();
 
@@ -549,6 +578,8 @@ class LeadController extends Controller
      */
     public function assign(Request $request, Lead $lead)
     {
+        $this->authorize('assign', $lead);
+
         try {
             $user = Auth::user();
             $isSuperAdmin = $user->hasRole('superadmin');
@@ -1016,6 +1047,30 @@ class LeadController extends Controller
     }
 
     /**
+     * Returns the IDs of the authenticated user plus all their direct reports.
+     * Used for manager-level lead visibility scoping.
+     */
+    private function getAllowedUserIds(User $user): array
+    {
+        $allowedUserIds = [$user->id];
+        $currentEmployeeId = $user->employee?->id;
+
+        if ($currentEmployeeId !== null) {
+            $directReportUserIds = Employee::whereJsonContains('reporting_to', (int) $currentEmployeeId)
+                ->where('is_user', 'yes')
+                ->pluck('user_id')
+                ->filter()
+                ->unique()
+                ->values()
+                ->toArray();
+
+            $allowedUserIds = array_merge($allowedUserIds, $directReportUserIds);
+        }
+
+        return $allowedUserIds;
+    }
+
+    /**
      * Get sales consultants collection for a location (shared logic for edit page and AJAX).
      * Fetches from Employee model (filtered by location), returns user id/name/email for lead assignment.
      */
@@ -1248,5 +1303,48 @@ class LeadController extends Controller
             Log::error('Error fetching from pincode API: ' . $e->getMessage());
             return null;
         }
+    }
+
+    public function downloadImportTemplate()
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="leads_import_sample.csv"',
+        ];
+
+        $callback = function () {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['enquiry_type', 'lead_source', 'first_name', 'last_name', 'mobile_no', 'email', 'city', 'vehicle_model']);
+            fputcsv($handle, ['Digital', 'Car Dekho', 'John', 'Doe', '9876543210', 'john@example.com', 'Chennai', 'Scorpio-N']);
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:10240',
+        ]);
+
+        $file = $request->file('file');
+
+        if (!$file->isValid()) {
+            return back()->with('error', 'Uploaded file is not valid.');
+        }
+
+        $storedPath = $file->store('imports/leads');
+
+        if ($storedPath === false) {
+            return back()->with('error', 'Unable to store uploaded file.');
+        }
+
+        $batchId = uniqid('lead_import_', true);
+
+        \App\Jobs\ProcessLeadImport::dispatch($storedPath, $batchId, Auth::id());
+
+        return redirect()->route('leads.index')
+            ->with('success', 'Import started. Leads will be processed in the background.');
     }
 }

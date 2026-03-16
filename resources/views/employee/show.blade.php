@@ -230,7 +230,7 @@
                             <div class="col-md-4">
                                 <div class="info-item">
                                     <div class="info-label">Segment</div>
-                                    <div class="info-value">{{ $employee->segment->name ?? '-' }}</div>
+                                    <div class="info-value">{{ !empty($segments) ? implode(', ', $segments) : '-' }}</div>
                                 </div>
                             </div>
                         </div>

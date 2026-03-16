@@ -18,11 +18,41 @@
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0">Lead List</h5>
         @can('leads:create')
-        <a href="{{route('leads.create')}}" class="btn btn-primary">
-            <i class='bx bx-plus'></i> Add Lead
-        </a>
+        <div class="d-flex gap-2 align-items-center">
+            <a href="{{ route('leads.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bx bx-download me-1"></i> Sample CSV
+            </a>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#leadImportForm" aria-expanded="false" aria-controls="leadImportForm">
+                <i class="bx bx-upload me-1"></i> Bulk Import
+            </button>
+            <a href="{{route('leads.create')}}" class="btn btn-primary btn-sm">
+                <i class='bx bx-plus'></i> Add Lead
+            </a>
+        </div>
         @endcan
     </div>
+
+    @can('leads:create')
+    <div class="collapse border-top" id="leadImportForm">
+        <div class="card-body border-bottom">
+            <form method="POST" action="{{ route('leads.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                @csrf
+                <div class="col-md-6 col-lg-4">
+                    <label class="form-label" for="leadImportFile">Select CSV file</label>
+                    <input id="leadImportFile" type="file" name="file" accept=".csv" class="form-control" required>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bx bx-upload me-1"></i> Upload & Import
+                    </button>
+                </div>
+                <div class="col-12">
+                    <small class="text-muted">Only CSV files matching the Sample CSV template format are supported.</small>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endcan
 
     <div class="card-body">
         <!-- Filters -->

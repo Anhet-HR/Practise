@@ -579,7 +579,6 @@
 })();
 
 function initializePage() {
-$(document).ready(function() {
     // Setup CSRF token for all AJAX requests
     $.ajaxSetup({
         headers: {
@@ -1114,7 +1113,6 @@ $(document).ready(function() {
             });
         }, 500); // Wait 500ms after user stops typing
     });
-});
 } // End initializePage
 </script>
 @endsection

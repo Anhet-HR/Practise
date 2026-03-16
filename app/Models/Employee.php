@@ -32,6 +32,7 @@ class Employee extends Model
     ];
 
     protected $casts = [
+        'segment_id'         => 'array',
         'department_id'      => 'array',
         'dealer_location_id' => 'array',
         'subsegment_id'      => 'array',
@@ -49,6 +50,11 @@ class Employee extends Model
             return [];
         }
         return array_values(array_map('intval', (array) $value));
+    }
+
+    public function setSegmentIdAttribute($value)
+    {
+        $this->attributes['segment_id'] = json_encode($this->ensureArrayOfInts($value));
     }
 
     public function setDepartmentIdAttribute($value)
@@ -86,9 +92,10 @@ class Employee extends Model
         return $this->belongsTo(Company::class);
     }
 
-    public function segment()
+    public function segments()
     {
-        return $this->belongsTo(Segment::class);
+        $ids = $this->segment_id ?? [];
+        return Segment::whereIn('id', $ids)->get();
     }
 }
 

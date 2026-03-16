@@ -17,6 +17,7 @@ use App\Http\Controllers\layouts\Fluid;
 use App\Http\Controllers\layouts\WithoutMenu;
 use App\Http\Controllers\layouts\WithoutNavbar;
 use App\Http\Controllers\Lead\LeadController;
+use App\Http\Controllers\Lead\DuplicateLeadController;
 use App\Http\Controllers\Lead\EnquiryTypeController;
 use App\Http\Controllers\Lead\LeadSourceController;
 use App\Http\Controllers\Lead\LeadStatusController;
@@ -792,6 +793,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/ajax/assignable-users/{location}', [LeadController::class, 'getAssignableUsers'])->name('ajax.assignable-users')->middleware('permission:leads:view');
     Route::get('/ajax/districts/{state}', [LeadController::class, 'getDistricts'])->name('ajax.districts')->middleware('permission:leads:view');
     Route::get('/ajax/cities/{district}', [LeadController::class, 'getCities'])->name('ajax.cities')->middleware('permission:leads:view');
+
+    Route::get('/duplicates', [DuplicateLeadController::class, 'index'])->name('duplicates.index')->middleware('permission:leads:view');
+    Route::get('/duplicates/{user}', [DuplicateLeadController::class, 'show'])->name('duplicates.show')->middleware('permission:leads:view');
+
+    Route::get('/import/template', [LeadController::class, 'downloadImportTemplate'])->name('import.template')->middleware('permission:leads:create');
+    Route::post('/import', [LeadController::class, 'import'])->name('import')->middleware('permission:leads:create');
 
     Route::get('/', [LeadController::class, 'index'])->name('index')->middleware('permission:leads:view');
     Route::get('/create', [LeadController::class, 'create'])->name('create')->middleware('permission:leads:create');
