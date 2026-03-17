@@ -310,25 +310,33 @@
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Segment <span class="text-danger">*</span>
-                        </label>
-                        <select
-                            name="segment_id"
-                            id="segment_id"
-                            class="form-select @error('segment_id') is-invalid @enderror"
-                        >
-                            <option value="">Select Segment</option>
+                    <div class="border rounded-3 mb-3">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-capitalize">
+                                Segment <span class="text-danger">*</span>
+                            </span>
+                        </div>
+                        <div class="row px-3 py-3" id="segment-group">
                             @foreach($segments as $segment)
-                                <option value="{{ $segment->id }}"
-                                    {{ old('segment_id') == $segment->id ? 'selected' : '' }}>
-                                    {{ $segment->name }}
-                                </option>
+                                <div class="col-md-3 col-sm-6 mb-2">
+                                    <div class="form-check">
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input segment-checkbox"
+                                            id="segment_{{ $segment->id }}"
+                                            name="segment_id[]"
+                                            value="{{ $segment->id }}"
+                                            {{ in_array($segment->id, old('segment_id', [])) ? 'checked' : '' }}
+                                        >
+                                        <label class="form-check-label text-muted" for="segment_{{ $segment->id }}">
+                                            {{ $segment->name }}
+                                        </label>
+                                    </div>
+                                </div>
                             @endforeach
-                        </select>
+                        </div>
                         @error('segment_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div class="text-danger small px-3 pb-2">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -615,72 +623,87 @@ function initializeEmployeeCreatePage() {
     let bySegmentUrl = "{{ route('employee.bySegment', ':segmentId') }}";
     let selectedSubsegments = @json(old('subsegment_id', []));
 
-    function loadSubsegments(segmentId, segmentName) {
+    // Fetch subsegments for all currently checked segments and merge results
+    function loadSubsegmentsForSelected() {
+        let selectedSegmentIds = $('.segment-checkbox:checked').map(function () {
+            return $(this).val();
+        }).get();
 
-        if (!segmentId) {
+        if (selectedSegmentIds.length === 0) {
             $('#subsegment-group').html('');
             $('#subsegment-box').hide();
             return;
         }
 
-        // Set selected segment name as title
-        $('#segment-title').text(segmentName);
+        // Keep track of currently checked subsegment IDs so we can restore them
+        let currentlyChecked = $('.subsegment-checkbox:checked').map(function () {
+            return $(this).val();
+        }).get();
+        // Merge with old() values
+        let allChecked = [...new Set([...currentlyChecked, ...selectedSubsegments.map(String)])];
 
-        let url = bySegmentUrl.replace(':segmentId', segmentId);
+        let promises = selectedSegmentIds.map(function (segmentId) {
+            let url = bySegmentUrl.replace(':segmentId', segmentId);
+            return $.get(url);
+        });
 
-        $.ajax({
-            url: url,
-            type: 'GET',
-            success: function (data) {
+        $.when.apply($, promises).done(function () {
+            // $.when with multiple calls wraps single results differently
+            let results = promises.length === 1 ? [arguments[0]] : Array.from(arguments).map(function (a) {
+                return Array.isArray(a) ? a[0] : a;
+            });
 
-                let html = '';
-
-                data.forEach(subsegment => {
-
-                    let checked = selectedSubsegments.includes(subsegment.id.toString())
-                        ? 'checked'
-                        : '';
-
-                    html += `
-                        <div class="col-md-3 col-sm-6 mb-2">
-                            <div class="form-check">
-                                <input
-                                    type="checkbox"
-                                    class="form-check-input subsegment-checkbox"
-                                    name="subsegment_id[]"
-                                    value="${subsegment.id}"
-                                    id="subsegment_${subsegment.id}"
-                                    ${checked}
-                                >
-                                <label class="form-check-label text-muted" for="subsegment_${subsegment.id}">
-                                    ${subsegment.subsegment_name}
-                                </label>
-                            </div>
-                        </div>
-                    `;
+            // Flatten all subsegments, deduplicate by id
+            let seen = {};
+            let allSubsegments = [];
+            results.forEach(function (data) {
+                (Array.isArray(data) ? data : [data]).forEach(function (subsegment) {
+                    if (subsegment && subsegment.id && !seen[subsegment.id]) {
+                        seen[subsegment.id] = true;
+                        allSubsegments.push(subsegment);
+                    }
                 });
+            });
 
-                $('#subsegment-group').html(html);
+            let html = '';
+            allSubsegments.forEach(function (subsegment) {
+                let checked = allChecked.includes(subsegment.id.toString()) ? 'checked' : '';
+                html += `
+                    <div class="col-md-3 col-sm-6 mb-2">
+                        <div class="form-check">
+                            <input
+                                type="checkbox"
+                                class="form-check-input subsegment-checkbox"
+                                name="subsegment_id[]"
+                                value="${subsegment.id}"
+                                id="subsegment_${subsegment.id}"
+                                ${checked}
+                            >
+                            <label class="form-check-label text-muted" for="subsegment_${subsegment.id}">
+                                ${subsegment.subsegment_name}
+                            </label>
+                        </div>
+                    </div>
+                `;
+            });
+
+            $('#subsegment-group').html(html);
+            if (allSubsegments.length > 0) {
                 $('#subsegment-box').show();
+            } else {
+                $('#subsegment-box').hide();
             }
         });
     }
 
-    // Segment change
-    $('#segment_id').on('change', function () {
-
-        let segmentId   = $(this).val();
-        let segmentName = $('#segment_id option:selected').text();
-
-        loadSubsegments(segmentId, segmentName);
+    // Reload subsegments whenever a segment checkbox changes
+    $(document).on('change', '.segment-checkbox', function () {
+        loadSubsegmentsForSelected();
     });
 
-    // Load subsegments on validation error (old segment_id)
+    // Load subsegments on validation error (old segment_id checkboxes already checked via Blade)
     @if(old('segment_id'))
-        loadSubsegments(
-            {{ old('segment_id') }},
-            $('#segment_id option:selected').text()
-        );
+        loadSubsegmentsForSelected();
     @endif
 
     $('#reporting_status').on('change', function () {

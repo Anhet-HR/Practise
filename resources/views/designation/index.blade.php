@@ -7,14 +7,58 @@
   Designations
 </h4>
 
-<div class="card">
-    <div class="card-header d-flex justify-content-between">
-        <h5 class="mb-0">Designation List</h5>
-        <a href="{{ route('designation.create') }}" class="btn btn-primary">
-            Add Designation
-        </a>
+@if (session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
+@endif
 
+@if (session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Designation List</h5>
+        <div class="d-flex gap-2">
+            @can('designation:create')
+                <a href="{{ route('designation.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bx bx-download me-1"></i> Sample CSV
+                </a>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#designationImportForm" aria-expanded="false" aria-controls="designationImportForm">
+                    <i class="bx bx-upload me-1"></i> Bulk Import
+                </button>
+            @endcan
+            <a href="{{ route('designation.create') }}" class="btn btn-primary btn-sm">
+                Add Designation
+            </a>
+        </div>
+    </div>
+    @can('designation:create')
+        <div class="collapse border-top" id="designationImportForm">
+            <div class="card-body">
+                <form method="POST" action="{{ route('designation.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                    @csrf
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-label" for="designationImportFile">Select CSV file</label>
+                        <input id="designationImportFile" type="file" name="file" accept=".csv,.txt" class="form-control" required>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                            <i class="bx bx-upload me-1"></i> Upload & Import
+                        </button>
+                    </div>
+                    <div class="col-12">
+                        <small class="text-muted">Only CSV files from the Sample CSV template are supported (columns: designation_name, status).</small>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endcan
     <div class="table-responsive">
         <table class="table">
             <thead>

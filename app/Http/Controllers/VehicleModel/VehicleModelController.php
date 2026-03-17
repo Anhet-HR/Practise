@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\VehicleModel;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessVehicleModelImport;
 use App\Models\VehicleModel;
 use App\Models\Segment;
 use App\Models\Transmission;
@@ -11,6 +12,7 @@ use App\Models\Colour;
 use App\Models\Company;
 use App\Models\DealerLocation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class VehicleModelController extends Controller
 {
@@ -145,6 +147,83 @@ class VehicleModelController extends Controller
             ->with('success', 'Vehicle model deleted successfully.');
     }
 
+    public function downloadImportTemplate()
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="vehicle_model_import_sample.csv"',
+        ];
+
+        $callback = function () {
+            $handle = fopen('php://output', 'w');
+
+            $columns = [
+                'name',
+                'segment_code',
+                'status',
+                'transmission_names',
+                'fuel_type_names',
+                'colour_names',
+                'company_codes',
+                'dealer_location_codes',
+            ];
+
+            fputcsv($handle, $columns);
+
+            fputcsv($handle, [
+                'XUV700',
+                'SUV',
+                'active',
+                'Automatic,Manual',
+                'Petrol,Diesel',
+                'Red,White,Black',
+                'MAH',
+                'DL001',
+            ]);
+
+            fputcsv($handle, [
+                'Scorpio N',
+                'SUV',
+                'active',
+                'Automatic',
+                'Diesel',
+                'Silver',
+                'MAH',
+                'DL001,DL002',
+            ]);
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:10240',
+        ]);
+
+        $file = $request->file('file');
+
+        if (!$file->isValid()) {
+            return back()->with('error', 'Uploaded file is not valid.');
+        }
+
+        $storedPath = $file->store('imports/vehicle-models');
+
+        if ($storedPath === false) {
+            return back()->with('error', 'Unable to store uploaded file.');
+        }
+
+        $batchId = uniqid('vehicle_model_import_', true);
+
+        ProcessVehicleModelImport::dispatch($storedPath, $batchId);
+
+        return redirect()->route('vehicle-models.index')
+            ->with('success', 'Import started. You can continue working while we process the file in the background.');
+    }
+
     /**
      * Get fuel types for a specific vehicle model
      */
@@ -152,11 +231,11 @@ class VehicleModelController extends Controller
     {
         try {
             // Debug logging
-            \Log::info('Getting fuel types for vehicle model', ['model_id' => $vehicleModel->id, 'model_name' => $vehicleModel->name]);
-            
+            Log::info('Getting fuel types for vehicle model', ['model_id' => $vehicleModel->id, 'model_name' => $vehicleModel->name]);
+
             $fuelTypes = $vehicleModel->fuelTypes()->get(['id', 'name']);
-            
-            \Log::info('Fuel types found', ['count' => $fuelTypes->count(), 'fuel_types' => $fuelTypes->toArray()]);
+
+            Log::info('Fuel types found', ['count' => $fuelTypes->count(), 'fuel_types' => $fuelTypes->toArray()]);
             
             return response()->json([
                 'success' => true,
@@ -165,7 +244,7 @@ class VehicleModelController extends Controller
                 'message' => 'Fuel types retrieved successfully'
             ]);
         } catch (\Exception $e) {
-            \Log::error('Error retrieving fuel types', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+            Log::error('Error retrieving fuel types', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
             
             return response()->json([
                 'success' => false,

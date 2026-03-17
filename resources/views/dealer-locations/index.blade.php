@@ -39,6 +39,19 @@
       </div>
     </div>
 
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
     {{-- Search & Filter Container --}}
     <div class="card mb-4">
         <div class="card-header pb-0">
@@ -94,6 +107,14 @@
                 <small class="text-muted">{{ $dealerLocations->total() }} total locations</small>
             </div>
             <div class="d-flex gap-2">
+                @can('dealer-locations:create')
+                    <a href="{{ route('dealer-locations.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bx bx-download me-1"></i> Sample CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#dealerLocationImportForm" aria-expanded="false" aria-controls="dealerLocationImportForm">
+                        <i class="bx bx-upload me-1"></i> Bulk Import
+                    </button>
+                @endcan
                 <button class="btn btn-outline-primary btn-sm" id="exportBtn">
                     <i class="bx bx-export me-1"></i> Export
                 </button>
@@ -102,6 +123,29 @@
                 </a>
             </div>
         </div>
+        @can('dealer-locations:create')
+            <div class="collapse border-top" id="dealerLocationImportForm">
+                <div class="card-body">
+                    <form method="POST" action="{{ route('dealer-locations.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                        @csrf
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label" for="dealerLocationImportFile">Select CSV file</label>
+                            <input id="dealerLocationImportFile" type="file" name="file" accept=".csv" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                                <i class="bx bx-upload me-1"></i> Upload & Import
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">
+                                Use the Sample CSV template. <strong>company_code</strong> must match an existing Company code (e.g. MAH).
+                            </small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endcan
         <div class="table-responsive">
             <table class="table card-table table-striped table-hover" id="dealerLocationsTable">
                 <thead class="table-light">

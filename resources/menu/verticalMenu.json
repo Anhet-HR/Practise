@@ -152,6 +152,12 @@
           "name": "Leads",
           "slug": "leads",
           "icon": "menu-icon icon-base bx bx-user-plus"
+        },
+        {
+          "url": "/leads/duplicates",
+          "name": "Duplicate Leads",
+          "slug": "leads.duplicates",
+          "icon": "menu-icon icon-base bx bx-copy"
         }
       ]
     },
@@ -161,7 +167,6 @@
       "slug": [
         "employee",
         "roles",
-        "permissions",
         "branches"
       ],
       "submenu": [
@@ -174,11 +179,6 @@
           "url": "roles",
           "name": "Roles",
           "slug": "roles"
-        },
-        {
-          "url": "permissions",
-          "name": "Permissions",
-          "slug": "permissions"
         }
       ]
     }

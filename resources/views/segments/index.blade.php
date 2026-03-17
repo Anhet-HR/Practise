@@ -65,12 +65,48 @@
 
     {{-- DataTable --}}
     <div class="card h-100">
-        <div class="card-header d-flex justify-content-between">
-            <h5 class="mb-0">Segments List</h5>
-            <a href="{{ route('segments.create') }}" class="btn btn-primary btn-sm">
-                <i class="bx bx-plus me-1"></i> Add Segment
-            </a>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="mb-0">Segments List</h5>
+                <small class="text-muted">Manage your vehicle segments</small>
+            </div>
+            <div class="d-flex gap-2">
+                @can('segments:create')
+                    <a href="{{ route('segments.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bx bx-download me-1"></i> Sample CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#segmentImportForm" aria-expanded="false" aria-controls="segmentImportForm">
+                        <i class="bx bx-upload me-1"></i> Bulk Import
+                    </button>
+                @endcan
+                <a href="{{ route('segments.create') }}" class="btn btn-primary btn-sm">
+                    <i class="bx bx-plus me-1"></i> Add Segment
+                </a>
+            </div>
         </div>
+        @can('segments:create')
+            <div class="collapse border-top" id="segmentImportForm">
+                <div class="card-body">
+                    <form method="POST" action="{{ route('segments.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                        @csrf
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label" for="segmentImportFile">Select CSV file</label>
+                            <input id="segmentImportFile" type="file" name="file" accept=".csv" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                                <i class="bx bx-upload me-1"></i> Upload & Import
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">
+                                Only CSV files generated from the Sample CSV template are supported.
+                            </small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endcan
         <div class="table-responsive">
             <table class="table card-table table-striped table-hover" id="segmentsTable">
                 <thead class="table-light">

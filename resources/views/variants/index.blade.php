@@ -31,6 +31,20 @@
         </div>
     </div>
 
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
     {{-- Advanced Filters --}}
     <div class="card mb-4">
         <div class="card-body p-3">
@@ -110,9 +124,46 @@
 
     {{-- Variants Table --}}
     <div class="card">
-        <div class="card-header">
-            <h5 class="mb-0">Vehicle Variants ({{ $variants->total() }} found)</h5>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="mb-0">Vehicle Variants ({{ $variants->total() }} found)</h5>
+                <small class="text-muted">Manage variants and their fuel/transmission/colour links</small>
+            </div>
+            <div class="d-flex gap-2">
+                @can('variants:create')
+                    <a href="{{ route('variants.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bx bx-download me-1"></i> Sample CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#variantImportForm" aria-expanded="false" aria-controls="variantImportForm">
+                        <i class="bx bx-upload me-1"></i> Bulk Import
+                    </button>
+                @endcan
+                <a href="{{ route('variants.create') }}" class="btn btn-primary btn-sm">
+                    <i class="bx bx-plus me-1"></i> Add Variant
+                </a>
+            </div>
         </div>
+        @can('variants:create')
+            <div class="collapse border-top" id="variantImportForm">
+                <div class="card-body">
+                    <form method="POST" action="{{ route('variants.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                        @csrf
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label" for="variantImportFile">Select CSV file</label>
+                            <input id="variantImportFile" type="file" name="file" accept=".csv,.txt" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                                <i class="bx bx-upload me-1"></i> Upload & Import
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">Use the Sample CSV template. vehicle_model_name, fuel_type_names and transmission_names must belong to the vehicle model; colour_names optional.</small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endcan
         <div class="table-responsive">
             <table class="table card-table table-striped table-hover">
                 <thead class="table-light">

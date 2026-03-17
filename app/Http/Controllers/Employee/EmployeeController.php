@@ -35,7 +35,6 @@ class EmployeeController extends Controller
         $query = Employee::with([
             'designation',
             'company',
-            'segment',
             'user',
         ]);
 
@@ -57,7 +56,7 @@ class EmployeeController extends Controller
 
         // Filter by segment
         if ($request->filled('segment_id')) {
-            $query->where('segment_id', $request->segment_id);
+            $query->whereJsonContains('segment_id', (int) $request->segment_id);
         }
 
         // Filter by designation
@@ -222,7 +221,8 @@ class EmployeeController extends Controller
         if ($request->reporting_status == 0) {
             $rules = array_merge($rules, [
                 'company_id'           => 'required|exists:companies,id',
-                'segment_id'           => 'required|exists:segments,id',
+                'segment_id'           => 'required|array',
+                'segment_id.*'         => 'exists:segments,id',
                 'department_id'        => 'required|array',
                 'department_id.*'      => 'exists:departments,id',
                 'dealer_location_id'   => 'required|array',
@@ -295,9 +295,55 @@ class EmployeeController extends Controller
             ->with('success', 'Employee created successfully');
     }
 
+    public function show(Employee $employee)
+    {
+        $employee->load([
+            'company',
+            'designation',
+            'user',
+            'user.roles',
+        ]);
+
+        $segmentIds      = $employee->segment_id ?? [];
+        $departmentIds   = $employee->department_id ?? [];
+        $locationIds     = $employee->dealer_location_id ?? [];
+        $subsegmentIds   = $employee->subsegment_id ?? [];
+        $reportingToIds  = $employee->reporting_to ?? [];
+
+        $segments        = Segment::whereIn('id', $segmentIds)->pluck('name')->toArray();
+        $departments     = Department::whereIn('id', $departmentIds)->pluck('department_name')->toArray();
+        $dealerLocations = DealerLocation::whereIn('id', $locationIds)->pluck('name')->toArray();
+        $subsegments     = SubSegment::whereIn('id', $subsegmentIds)->pluck('subsegment_name')->toArray();
+        $reportingTo     = Employee::whereIn('id', $reportingToIds)->pluck('employee_name', 'id')->toArray();
+
+        return view('employee.show', compact(
+            'employee',
+            'segments',
+            'departments',
+            'dealerLocations',
+            'subsegments',
+            'reportingTo'
+        ));
+    }
+
+    public function destroy(Employee $employee)
+    {
+        DB::transaction(function () use ($employee) {
+            $user = $employee->user;
+            $employee->delete();
+            if ($user) {
+                $user->delete();
+            }
+        });
+
+        return redirect()
+            ->route('employee.index')
+            ->with('success', 'Employee deleted successfully.');
+    }
+
     public function edit(Employee $employee)
     {
-        $employee->load(['company', 'segment', 'designation', 'user']);
+        $employee->load(['company', 'designation', 'user']);
 
         $departments  = Department::where('status', 'active')->get();
         $designations = Designation::where('status', 'active')->get();
@@ -444,7 +490,8 @@ class EmployeeController extends Controller
         if ($request->reporting_status == 0) {
             $rules = array_merge($rules, [
                 'company_id'           => 'required|exists:companies,id',
-                'segment_id'           => 'required|exists:segments,id',
+                'segment_id'           => 'required|array',
+                'segment_id.*'         => 'exists:segments,id',
                 'department_id'        => 'required|array',
                 'department_id.*'      => 'exists:departments,id',
                 'dealer_location_id'   => 'required|array',
@@ -458,7 +505,10 @@ class EmployeeController extends Controller
 
         if ($request->is_user === 'yes') {
             $rules['role_id'] = 'required|exists:roles,id';
-            $rules['password'] = 'required|min:8';
+            // Require password only when creating a new user account; when editing, empty = don't change password
+            if (! $user) {
+                $rules['password'] = 'required|min:8';
+            }
         }
 
         $validated = $request->validate($rules);
@@ -591,15 +641,15 @@ class EmployeeController extends Controller
         return response()->json($employees);
     }
 
-    // public function byMultipleCompanies(Request $request)
-    // {
-    //     $companyIds = $request->company_ids;
+    public function byMultipleCompanies(Request $request)
+    {
+        $companyIds = $request->company_ids ?? [];
 
-    //     $companies = Company::with('dealerLocations')
-    //         ->whereIn('id', $companyIds)
-    //         ->get();
+        $companies = Company::with('dealerLocations')
+            ->whereIn('id', $companyIds)
+            ->get();
 
-    //     return response()->json($companies);
-    // }
+        return response()->json($companies);
+    }
 
 }

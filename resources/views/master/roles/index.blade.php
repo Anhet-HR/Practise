@@ -33,7 +33,7 @@
               <td>{{ $role->name }}</td>
               <td>{{ $role->description ?? '-' }}</td>
               <td>
-                <span class="badge bg-primary">{{ $role->permissions->count() }} permissions</span>
+                <a href="{{ route('roles.show', $role) }}" class="badge bg-primary text-decoration-none">{{ $role->permissions->count() }} permissions</a>
               </td>
               <td>
                 <div class="dropdown">
@@ -41,12 +41,12 @@
                     <i class="bx bx-dots-vertical-rounded"></i>
                   </button>
                   <div class="dropdown-menu">
+                    <a class="dropdown-item" href="{{ route('roles.show', $role) }}">
+                      <i class="bx bx-show me-1"></i> View permissions
+                    </a>
                     <a class="dropdown-item" href="{{ route('roles.edit', $role) }}">
                       <i class="bx bx-edit-alt me-1"></i> Edit
                     </a>
-                    {{-- <a class="dropdown-item" href="{{ route('access.index', ['role' => $role->id]) }}">
-                      <i class="bx bx-key me-1"></i> Manage Permissions
-                    </a> --}}
                     <div class="dropdown-divider"></div>
                     <form action="{{ route('roles.destroy', $role->id) }}" method="POST" class="d-inline">
                       @csrf @method('DELETE')

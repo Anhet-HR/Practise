@@ -28,6 +28,20 @@
       <span class="text-muted fw-light">Transmissions</span>
     </h4>
 
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
     {{-- Stats Cards --}}
     <div class="row mb-4 g-3">
         <div class="col-md-3">
@@ -70,9 +84,43 @@
 
     {{-- DataTable --}}
     <div class="card">
-        <div class="card-header">
+        <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Transmission Types</h5>
+            <div class="d-flex gap-2">
+                @can('transmissions:create')
+                    <a href="{{ route('transmissions.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bx bx-download me-1"></i> Sample CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#transmissionImportForm" aria-expanded="false" aria-controls="transmissionImportForm">
+                        <i class="bx bx-upload me-1"></i> Bulk Import
+                    </button>
+                @endcan
+                <a href="{{ route('transmissions.create') }}" class="btn btn-primary btn-sm">
+                    <i class="bx bx-plus me-1"></i> Add New
+                </a>
+            </div>
         </div>
+        @can('transmissions:create')
+            <div class="collapse border-top" id="transmissionImportForm">
+                <div class="card-body">
+                    <form method="POST" action="{{ route('transmissions.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                        @csrf
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label" for="transmissionImportFile">Select CSV file</label>
+                            <input id="transmissionImportFile" type="file" name="file" accept=".csv,.txt" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                                <i class="bx bx-upload me-1"></i> Upload & Import
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">Only CSV files from the Sample CSV template are supported (columns: name, status).</small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endcan
         <div class="table-responsive">
             <table class="table card-table table-striped table-hover" id="transmissionsTable">
                 <thead class="table-light">

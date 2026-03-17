@@ -340,26 +340,33 @@
                         </div>
                     </div>
 
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">
-                            Segment <span class="text-danger">*</span>
-                        </label>
-                        <select
-                            name="segment_id"
-                            id="segment_id"
-                            class="form-select @error('segment_id') is-invalid @enderror"
-
-                        >
-                            <option value="">Select Segment</option>
+                    <div class="border rounded-3 mb-3">
+                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-capitalize">
+                                Segment <span class="text-danger">*</span>
+                            </span>
+                        </div>
+                        <div class="row px-3 py-3" id="segment-group">
                             @foreach($segments as $segment)
-                                <option value="{{ $segment->id }}"
-                                    {{ old('segment_id', $employee->segment_id ?? '') == $segment->id ? 'selected' : '' }}>
-                                    {{ $segment->name }}
-                                </option>
+                                <div class="col-md-3 col-sm-6 mb-2">
+                                    <div class="form-check">
+                                        <input
+                                            type="checkbox"
+                                            class="form-check-input segment-checkbox"
+                                            id="segment_{{ $segment->id }}"
+                                            name="segment_id[]"
+                                            value="{{ $segment->id }}"
+                                            {{ in_array($segment->id, old('segment_id', $employee->segment_id ?? [])) ? 'checked' : '' }}
+                                        >
+                                        <label class="form-check-label text-muted" for="segment_{{ $segment->id }}">
+                                            {{ $segment->name }}
+                                        </label>
+                                    </div>
+                                </div>
                             @endforeach
-                        </select>
+                        </div>
                         @error('segment_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
+                            <div class="text-danger small px-3 pb-2">{{ $message }}</div>
                         @enderror
                     </div>
 
@@ -484,67 +491,86 @@ function initializeEmployeeEditPage() {
     const excludeEmployeeId   = {{ $employee->id }};
 
     // ================================
-    // Load Subsegments
+    // Load Subsegments (multi-segment)
     // ================================
-    function loadSubsegments(segmentId, segmentName) {
-        if (!segmentId) {
+    function loadSubsegmentsForSelected() {
+        const selectedSegmentIds = $('.segment-checkbox:checked').map(function () {
+            return $(this).val();
+        }).get();
+
+        if (selectedSegmentIds.length === 0) {
             $('#subsegment-group').html('');
             $('#subsegment-box').hide();
             return;
         }
 
-        // Set segment title
-        $('#segment-title').text(segmentName);
+        // Keep currently checked subsegments so unchecking one segment doesn't lose others
+        const currentlyChecked = $('.subsegment-checkbox:checked').map(function () {
+            return $(this).val();
+        }).get();
+        const allChecked = [...new Set([...currentlyChecked, ...selectedSubsegments.map(String)])];
 
-        const url = bySegmentUrl.replace(':segmentId', segmentId);
+        const promises = selectedSegmentIds.map(function (segmentId) {
+            const url = bySegmentUrl.replace(':segmentId', segmentId);
+            return $.get(url);
+        });
 
-        $.ajax({
-            url: url,
-            type: 'GET',
-            success: function (data) {
-                let html = '';
+        $.when.apply($, promises).done(function () {
+            const results = promises.length === 1
+                ? [arguments[0]]
+                : Array.from(arguments).map(function (a) { return Array.isArray(a) ? a[0] : a; });
 
-                data.forEach(subsegment => {
-                    // Ensure both are strings for proper check
-                    const checked = selectedSubsegments.map(String).includes(subsegment.id.toString()) ? 'checked' : '';
-
-                    html += `
-                        <div class="col-md-3 col-sm-6 mb-2">
-                            <div class="form-check">
-                                <input
-                                    type="checkbox"
-                                    class="form-check-input subsegment-checkbox"
-                                    name="subsegment_id[]"
-                                    value="${subsegment.id}"
-                                    id="subsegment_${subsegment.id}"
-                                    ${checked}
-                                >
-                                <label class="form-check-label text-muted" for="subsegment_${subsegment.id}">
-                                    ${subsegment.subsegment_name}
-                                </label>
-                            </div>
-                        </div>
-                    `;
+            const seen = {};
+            const allSubsegments = [];
+            results.forEach(function (data) {
+                (Array.isArray(data) ? data : [data]).forEach(function (subsegment) {
+                    if (subsegment && subsegment.id && !seen[subsegment.id]) {
+                        seen[subsegment.id] = true;
+                        allSubsegments.push(subsegment);
+                    }
                 });
+            });
 
-                $('#subsegment-group').html(html);
+            let html = '';
+            allSubsegments.forEach(function (subsegment) {
+                const checked = allChecked.includes(subsegment.id.toString()) ? 'checked' : '';
+                html += `
+                    <div class="col-md-3 col-sm-6 mb-2">
+                        <div class="form-check">
+                            <input
+                                type="checkbox"
+                                class="form-check-input subsegment-checkbox"
+                                name="subsegment_id[]"
+                                value="${subsegment.id}"
+                                id="subsegment_${subsegment.id}"
+                                ${checked}
+                            >
+                            <label class="form-check-label text-muted" for="subsegment_${subsegment.id}">
+                                ${subsegment.subsegment_name}
+                            </label>
+                        </div>
+                    </div>
+                `;
+            });
+
+            $('#subsegment-group').html(html);
+            if (allSubsegments.length > 0) {
                 $('#subsegment-box').show();
+            } else {
+                $('#subsegment-box').hide();
             }
         });
     }
 
-    // Segment change
-    $('#segment_id').on('change', function () {
-        const segmentId   = $(this).val();
-        const segmentName = $('#segment_id option:selected').text();
-        loadSubsegments(segmentId, segmentName);
+    // Reload subsegments whenever a segment checkbox changes
+    $(document).on('change', '.segment-checkbox', function () {
+        loadSubsegmentsForSelected();
     });
 
-    // Load subsegments on edit page
-    const segmentIdOnLoad = "{{ old('segment_id', $employee->segment_id) }}";
-    if (segmentIdOnLoad) {
-        const segmentText = "{{ optional($employee->segment)->name ?? '' }}";
-        loadSubsegments(segmentIdOnLoad, segmentText);
+    // Load subsegments on edit page (existing segments already checked via Blade)
+    const segmentIdsOnLoad = @json(old('segment_id', $employee->segment_id ?? []));
+    if (segmentIdsOnLoad.length > 0) {
+        loadSubsegmentsForSelected();
     }
 
     // ================================

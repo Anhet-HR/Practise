@@ -47,6 +47,57 @@
       </div>
     </div>
 
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @if (session('import_errors'))
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Import Summary</h5>
+                <small class="text-muted">Some rows were skipped due to validation errors or duplicates.</small>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th style="width: 80px;">Row</th>
+                                <th>Messages</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (session('import_errors') as $error)
+                                <tr>
+                                    <td>{{ $error['row'] ?? '-' }}</td>
+                                    <td>
+                                        @if (!empty($error['messages']))
+                                            <ul class="mb-0 ps-3">
+                                                @foreach ($error['messages'] as $message)
+                                                    <li>{{ $message }}</li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- Search & Filter Container - Full Width --}}
     <div class="card mb-4">
         <div class="card-header pb-0">
@@ -90,6 +141,14 @@
                 <small class="text-muted">Manage your registered companies</small>
             </div>
             <div class="d-flex gap-2">
+                @can('companies:create')
+                    <a href="{{ route('companies.import.template') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bx bx-download me-1"></i> Sample CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#companyImportForm" aria-expanded="false" aria-controls="companyImportForm">
+                        <i class="bx bx-upload me-1"></i> Bulk Import
+                    </button>
+                @endcan
                 <button class="btn btn-outline-primary btn-sm" id="exportBtn">
                     <i class="bx bx-export me-1"></i> Export
                 </button>
@@ -98,6 +157,29 @@
                 </a>
             </div>
         </div>
+        @can('companies:create')
+            <div class="collapse border-top" id="companyImportForm">
+                <div class="card-body">
+                    <form method="POST" action="{{ route('companies.import') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                        @csrf
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label" for="companyImportFile">Select CSV file</label>
+                            <input id="companyImportFile" type="file" name="file" accept=".csv" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 col-lg-4">
+                            <button type="submit" class="btn btn-primary mt-3 mt-md-0">
+                                <i class="bx bx-upload me-1"></i> Upload & Import
+                            </button>
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted">
+                                Only CSV files generated from the Sample CSV template are supported.
+                            </small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endcan
         <div class="table-responsive">
             <table class="table card-table table-striped table-hover" id="companiesTable">
                 <thead class="table-light">
