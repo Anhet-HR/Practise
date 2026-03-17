@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -17,7 +18,7 @@ return new class extends Migration
         ]);
 
         foreach (['superadmin', 'manager'] as $roleName) {
-            $role = Role::findByName($roleName, 'web');
+            $role = Role::where('name', $roleName)->where('guard_name', 'web')->first();
             if ($role && !$role->hasPermissionTo($permission)) {
                 $role->givePermissionTo($permission);
             }
@@ -33,8 +34,11 @@ return new class extends Migration
             ->first();
 
         if ($permission) {
-            $permission->roles()->detach();
-            $permission->delete();
+            DB::table('role_has_permissions')
+                ->where('permission_id', $permission->id)
+                ->delete();
+
+            Permission::where('id', $permission->id)->delete();
         }
     }
 };
