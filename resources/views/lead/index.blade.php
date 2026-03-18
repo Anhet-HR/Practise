@@ -31,6 +31,9 @@
             <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#leadImportForm" aria-expanded="false" aria-controls="leadImportForm">
                 <i class="bx bx-upload me-1"></i> Bulk Import
             </button>
+            <button type="button" class="btn btn-outline-warning btn-sm" data-bs-toggle="collapse" data-bs-target="#userDataUploadForm" aria-expanded="false" aria-controls="userDataUploadForm">
+                <i class="bx bx-cloud-upload me-1"></i> Upload User Data
+            </button>
             <a href="{{route('leads.create')}}" class="btn btn-primary btn-sm">
                 <i class='bx bx-plus'></i> Add Lead
             </a>
@@ -54,6 +57,42 @@
                 </div>
                 <div class="col-12">
                     <small class="text-muted">Only CSV files matching the Sample CSV template format are supported.</small>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="collapse border-top" id="userDataUploadForm">
+        <div class="card-body border-bottom">
+            <form method="POST" action="{{ route('leads.user-data.upload') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
+                @csrf
+                <div class="col-md-4">
+                    <label class="form-label" for="userDataLeadResponse">Lead Response <span class="text-danger">*</span></label>
+                    <select id="userDataLeadResponse" name="status_source_id" class="form-select" required>
+                        <option value="">-- Select Lead Response --</option>
+                        @foreach($statusSources as $source)
+                            <option value="{{ $source->id }}">
+                                {{ $source->response }}{{ $source->leadStatus ? ' (' . $source->leadStatus->name . ')' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="userDataFile">Select CSV file <span class="text-danger">*</span></label>
+                    <input id="userDataFile" type="file" name="file" accept=".csv" class="form-control" required>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bx bx-cloud-upload me-1"></i> Upload & Update
+                    </button>
+                </div>
+                <div class="col-12">
+                    <small class="text-muted">
+                        Matches leads by mobile number and vehicle model, then updates their lead response.
+                        <a href="{{ route('leads.user-data.template') }}" class="ms-1">
+                            <i class="bx bx-download me-1"></i>Download sample file
+                        </a>
+                    </small>
                 </div>
             </form>
         </div>

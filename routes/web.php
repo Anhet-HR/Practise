@@ -801,6 +801,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/import/template', [LeadController::class, 'downloadImportTemplate'])->name('import.template')->middleware('permission:leads:create');
     Route::post('/import', [LeadController::class, 'import'])->name('import')->middleware('permission:leads:create');
 
+    Route::get('/user-data/template', [LeadController::class, 'downloadUserDataTemplate'])->name('user-data.template')->middleware('permission:leads:create');
+    Route::post('/user-data/upload', [LeadController::class, 'userDataUpload'])->name('user-data.upload')->middleware('permission:leads:create');
+
     Route::get('/', [LeadController::class, 'index'])->name('index')->middleware('permission:leads:view');
     Route::get('/create', [LeadController::class, 'create'])->name('create')->middleware('permission:leads:create');
     Route::post('/', [LeadController::class, 'store'])->name('store')->middleware('permission:leads:create');

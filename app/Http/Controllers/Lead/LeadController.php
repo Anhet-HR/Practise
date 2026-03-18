@@ -47,8 +47,9 @@ class LeadController extends Controller
             $leadSources = LeadSource::all();
             $leadStatuses = LeadStatus::all();
             $companies = Company::active()->get();
+            $statusSources = StatusSource::with('leadStatus')->get();
 
-            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses', 'companies'));
+            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses', 'companies', 'statusSources'));
         } catch (Exception $e) {
             Log::error('Error loading leads index: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Unable to load leads. Please try again later.');
@@ -1410,5 +1411,49 @@ class LeadController extends Controller
 
         return redirect()->route('leads.index')
             ->with('success', 'Import started. Leads will be processed in the background.');
+    }
+
+    public function downloadUserDataTemplate()
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="user_data_sample.csv"',
+        ];
+
+        $callback = function () {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['first_name', 'last_name', 'mobile_no', 'vehicle_model']);
+            fputcsv($handle, ['John', 'Doe', '9876543210', 'Scorpio-N']);
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function userDataUpload(Request $request)
+    {
+        $request->validate([
+            'file'             => 'required|file|mimes:csv,txt|max:10240',
+            'status_source_id' => 'required|exists:status_sources,id',
+        ]);
+
+        $file = $request->file('file');
+
+        if (!$file->isValid()) {
+            return back()->with('error', 'Uploaded file is not valid.');
+        }
+
+        $storedPath = $file->store('imports/user-data');
+
+        if ($storedPath === false) {
+            return back()->with('error', 'Unable to store uploaded file.');
+        }
+
+        $batchId = uniqid('user_data_import_', true);
+
+        \App\Jobs\ProcessUserDataImport::dispatch($storedPath, $batchId, (int) $request->input('status_source_id'), Auth::id());
+
+        return redirect()->route('leads.index')
+            ->with('success', 'User data upload started. Lead responses will be updated in the background.');
     }
 }
