@@ -2,6 +2,18 @@
 
 @section('title', 'Duplicate Leads')
 
+@section('vendor-style')
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-bs5/datatables.bootstrap5.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.css') }}">
+@endsection
+
+@section('page-style')
+<style>
+.table th { white-space: nowrap; }
+</style>
+@endsection
+
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
     Duplicate Leads
@@ -23,7 +35,7 @@
             </div>
         @else
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table id="duplicateLeadsTable" class="table table-hover mb-0">
                 <thead class="table-light">
                     <tr>
                         <th>#</th>
@@ -70,10 +82,32 @@
 </div>
 @endsection
 
-@section('page-style')
-<style>
-.table th {
-    white-space: nowrap;
-}
-</style>
+@section('vendor-script')
+    <script src="{{ asset('assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js') }}"></script>
+@endsection
+
+@section('page-script')
+<script>
+$(function() {
+    $('#duplicateLeadsTable').DataTable({
+        pageLength: 10,
+        responsive: true,
+        dom: 'Bfrtip',
+        language: {
+            search: 'Search:',
+            lengthMenu: '_MENU_ per page',
+            info: 'Showing _START_ to _END_ of _TOTAL_ users',
+            emptyTable: 'No duplicate leads found'
+        },
+        order: [[4, 'desc']],
+        columnDefs: [
+            { orderable: false, targets: -1 }
+        ],
+        buttons: [
+            { extend: 'excel', text: '<i class="bx bx-spreadsheet me-1"></i> Excel', className: 'btn btn-sm btn-outline-success me-1' },
+            { extend: 'pdf',   text: '<i class="bx bx-file me-1"></i> PDF',   className: 'btn btn-sm btn-outline-danger' }
+        ]
+    });
+});
+</script>
 @endsection

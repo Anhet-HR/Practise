@@ -2,6 +2,12 @@
 
 @section('title', 'Leads')
 
+@section('vendor-style')
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-bs5/datatables.bootstrap5.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.css') }}">
+@endsection
+
 @section('content')
 <h4 class="py-3 breadcrumb-wrapper mb-4">
   Leads Management
@@ -90,7 +96,7 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table">
+        <table id="leadsTable" class="table table-hover">
             <thead>
                 <tr>
                     <th>ID</th>
@@ -108,20 +114,8 @@
                     <th width="120">ACTION</th>
                 </tr>
             </thead>
-            <tbody id="leadsTableBody">
-                <tr>
-                    <td colspan="13" class="text-center">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                    </td>
-                </tr>
-            </tbody>
+            <tbody></tbody>
         </table>
-    </div>
-
-    <!-- Pagination -->
-    <div class="card-footer" id="paginationContainer">
     </div>
 </div>
 
@@ -130,139 +124,106 @@
 @endcan
 @endsection
 
+@section('vendor-script')
+    <script src="{{ asset('assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js') }}"></script>
+@endsection
+
 @section('page-style')
 <style>
-.table th {
-    white-space: nowrap;
-}
+.table th { white-space: nowrap; }
 </style>
 @endsection
 
 @section('page-script')
 <script>
-// Wait for jQuery to be available (Vite loads asynchronously)
-(function checkJQuery() {
-    if (typeof jQuery !== 'undefined') {
-        // jQuery is ready, initialize page
-        initializePage();
-    } else {
-        // jQuery not ready yet, wait
-        setTimeout(checkJQuery, 50);
-    }
-})();
+const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
+let leadsTable;
 
-function initializePage() {
-let currentPage = 1;
-
-function loadLeads(page = 1) {
-    const formData = {
-        lead_type_id: $('#filterType').val(),
-        lead_source_id: $('#filterSource').val(),
-        page: page
-    };
-
-    // Show loading state
-    $('#leadsTableBody').html(`
-        <tr>
-            <td colspan="12" class="text-center">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                </div>
-            </td>
-        </tr>
-    `);
-
-    $.ajax({
-        url: '{{ route('leads.data') }}',
-        type: 'POST',
-        data: formData,
-        headers: {
-            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+$(function() {
+    leadsTable = $('#leadsTable').DataTable({
+        processing: true,
+        serverSide: true,
+        responsive: true,
+        dom: 'Bfrtip',
+        pageLength: 25,
+        language: {
+            processing: '<div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>',
+            search: 'Search:',
+            lengthMenu: '_MENU_ per page',
+            info: 'Showing _START_ to _END_ of _TOTAL_ leads',
+            emptyTable: 'No leads found'
         },
-        success: function(response) {
-            if (response.success) {
-                $('#leadsTableBody').html(response.html);
-                $('#paginationContainer').html(response.pagination);
-                currentPage = page;
-
-                // Attach click handlers to pagination links
-                attachPaginationHandlers();
+        order: [[0, 'desc']],
+        columnDefs: [
+            { orderable: false, targets: [1, 2, 8, 9, 10, 11, 12] }
+        ],
+        buttons: [
+            { extend: 'excel', text: '<i class="bx bx-spreadsheet me-1"></i> Excel', className: 'btn btn-sm btn-outline-success me-1' },
+            { extend: 'pdf',   text: '<i class="bx bx-file me-1"></i> PDF',   className: 'btn btn-sm btn-outline-danger' }
+        ],
+        ajax: {
+            url: '{{ route('leads.data') }}',
+            type: 'POST',
+            headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+            data: function(d) {
+                d.lead_type_id   = $('#filterType').val();
+                d.lead_source_id = $('#filterSource').val();
             }
         },
-        error: function(xhr) {
-            $('#leadsTableBody').html(`
-                <tr>
-                    <td colspan="12" class="text-center text-danger">
-                        Error loading data. Please try again.
-                    </td>
-                </tr>
-            `);
-        }
+        columns: [
+            { data: 0 },
+            { data: 1, render: function(d) { return d; } },
+            { data: 2 },
+            { data: 3 },
+            { data: 4 },
+            { data: 5 },
+            { data: 6 },
+            { data: 7 },
+            { data: 8 },
+            { data: 9,  render: function(d) { return d; } },
+            { data: 10, render: function(d) { return d; } },
+            { data: 11, render: function(d) { return d; } },
+            { data: 12, render: function(d) { return d; } }
+        ]
     });
-}
-
-function attachPaginationHandlers() {
-    $('#paginationContainer').off('click', 'a').on('click', 'a', function(e) {
-        e.preventDefault();
-        const url = $(this).attr('href');
-        if (url) {
-            const page = new URL(url).searchParams.get('page') || 1;
-            loadLeads(page);
-        }
-    });
-}
-
-$(document).ready(function() {
-    // Load initial data
-    loadLeads(1);
 
     // Apply filters
     $('#applyFilters').on('click', function() {
-        loadLeads(1);
+        leadsTable.ajax.reload();
     });
 
     // Reset filters
     $('#resetFilters').on('click', function() {
         $('#filterType, #filterSource').val('');
-        loadLeads(1);
+        leadsTable.ajax.reload();
     });
 
-    // Allow Enter key to apply filters
-    $('#filterType, #filterSource').on('keypress', function(e) {
-        if (e.which === 13) {
-            loadLeads(1);
-        }
-    });
-
-    const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
-
-    // Assign Lead Modal (delegated - rows loaded via AJAX)
+    // Assign Lead Modal (delegated - rows loaded via DataTables)
     $(document).on('click', '.assign-lead-btn', function(e) {
         e.preventDefault();
-        const leadId = $(this).data('lead-id');
-        const leadCompanyId = $(this).data('lead-company-id') || '';
-        const leadLocationId = $(this).data('lead-location-id') || '';
-        const leadTeleCallerId = $(this).data('lead-tele-caller-id') || '';
+        const leadId               = $(this).data('lead-id');
+        const leadCompanyId        = $(this).data('lead-company-id') || '';
+        const leadLocationId       = $(this).data('lead-location-id') || '';
+        const leadTeleCallerId     = $(this).data('lead-tele-caller-id') || '';
         const leadSalesConsultantId = $(this).data('lead-sales-consultant-id') || '';
-        const currentUserId = $(this).data('current-user-id') || '';
+        const currentUserId        = $(this).data('current-user-id') || '';
         if (!leadId) return;
+
         $('#assignLeadId').val(leadId);
         $('#assignModalError').addClass('d-none').text('');
         $('#assignModalNoCompany').addClass('d-none');
         $('#assignLocationId').html('<option value="">Select Location first</option>').prop('disabled', true);
-        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
-        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
+        $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', true);
+        $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
 
-        // Prefill tele-caller and sales consultant for super admin or assigned tele-caller once dropdowns load
         window.assignLeadCurrentUserId = currentUserId;
         window.assignLeadPreload = (leadTeleCallerId || leadSalesConsultantId)
             ? { teleCallerId: leadTeleCallerId, salesConsultantId: leadSalesConsultantId }
             : null;
 
         if (leadCompanyId) {
-            $('#assignCompanyId').val(leadCompanyId);
-            $('#assignCompanyId').trigger('change');
+            $('#assignCompanyId').val(leadCompanyId).trigger('change');
             if (leadLocationId) {
                 setTimeout(function() {
                     $('#assignLocationId').val(leadLocationId).trigger('change');
@@ -277,12 +238,11 @@ $(document).ready(function() {
 
     // Company -> Location cascade
     $(document).on('change', '#assignCompanyId', function() {
-        $('#assignModalNoCompany').addClass('d-none');
-        $('#assignModalError').addClass('d-none');
+        $('#assignModalNoCompany, #assignModalError').addClass('d-none');
         const companyId = $(this).val();
-        $('#assignLocationId').html('<option value=\"\">Select Location</option>').prop('disabled', !companyId);
-        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
-        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
+        $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', !companyId);
+        $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', true);
+        $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
         if (companyId) {
             $('#assignLocationId').html('<option value="">Loading...</option>');
@@ -300,25 +260,22 @@ $(document).ready(function() {
     // Location -> Tele-caller & Sales Consultant cascade
     $('#assignLocationId').on('change', function() {
         const locationId = $(this).val();
-        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', !locationId);
-        $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
+        $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', !locationId);
+        $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
         $('#assignSubmitBtn').prop('disabled', true);
         if (locationId) {
-            $('#assignTeleCallerId').html('<option value=\"\">Loading...</option>');
-            $('#assignSalesConsultantId').html('<option value=\"\">Loading...</option>');
+            $('#assignTeleCallerId, #assignSalesConsultantId').html('<option value="">Loading...</option>');
             $.get('/leads/ajax/assignable-users/' + locationId, function(data) {
-                $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', false);
+                $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', false);
                 (data.tele_callers || []).forEach(function(c) {
-                    $('#assignTeleCallerId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
+                    $('#assignTeleCallerId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
                 });
-
-                $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', false);
+                $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', false);
                 (data.sales_consultants || []).forEach(function(c) {
-                    $('#assignSalesConsultantId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
+                    $('#assignSalesConsultantId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
                 });
 
-                // Prefill for super admin or assigned tele-caller when lead already has assignments
-                var shouldPreload = window.assignLeadPreload && (isSuperAdmin || (window.assignLeadCurrentUserId && String(window.assignLeadPreload.teleCallerId) === String(window.assignLeadCurrentUserId)));
+                const shouldPreload = window.assignLeadPreload && (isSuperAdmin || (window.assignLeadCurrentUserId && String(window.assignLeadPreload.teleCallerId) === String(window.assignLeadCurrentUserId)));
                 if (shouldPreload) {
                     if (window.assignLeadPreload.teleCallerId) $('#assignTeleCallerId').val(window.assignLeadPreload.teleCallerId);
                     if (window.assignLeadPreload.salesConsultantId) $('#assignSalesConsultantId').val(window.assignLeadPreload.salesConsultantId);
@@ -326,45 +283,37 @@ $(document).ready(function() {
                     window.assignLeadPreload = null;
                 }
             }).fail(function() {
-                $('#assignTeleCallerId').html('<option value=\"\">Error loading tele-callers</option>');
-                $('#assignSalesConsultantId').html('<option value=\"\">Error loading sales consultants</option>');
+                $('#assignTeleCallerId').html('<option value="">Error loading tele-callers</option>');
+                $('#assignSalesConsultantId').html('<option value="">Error loading sales consultants</option>');
             });
         }
     });
 
     // Enable Assign button
     $(document).on('change', '#assignLocationId, #assignTeleCallerId, #assignSalesConsultantId, #assignCompanyId', function() {
-        const hasCompany = $('#assignCompanyId').val();
+        const hasCompany  = $('#assignCompanyId').val();
         const hasLocation = $('#assignLocationId').val();
         const teleCallerId = $('#assignTeleCallerId').val();
         const salesConsultantId = $('#assignSalesConsultantId').val();
-
-        // Super admin: require tele-caller, sales consultant optional
-        // Others: require sales consultant (tele-caller already fixed by super admin)
-        let ok = false;
-        if (isSuperAdmin) {
-            ok = !!(hasCompany && hasLocation && teleCallerId);
-        } else {
-            ok = !!(hasCompany && hasLocation && salesConsultantId);
-        }
+        let ok = isSuperAdmin
+            ? !!(hasCompany && hasLocation && teleCallerId)
+            : !!(hasCompany && hasLocation && salesConsultantId);
         $('#assignSubmitBtn').prop('disabled', !ok);
     });
 
     // Assign submit
     $(document).on('click', '#assignSubmitBtn', function() {
-        const leadId = $('#assignLeadId').val();
-        const companyId = $('#assignCompanyId').val();
-        const locationId = $('#assignLocationId').val();
-        const teleCallerId = $('#assignTeleCallerId').val();
+        const leadId            = $('#assignLeadId').val();
+        const companyId         = $('#assignCompanyId').val();
+        const locationId        = $('#assignLocationId').val();
+        const teleCallerId      = $('#assignTeleCallerId').val();
         const salesConsultantId = $('#assignSalesConsultantId').val();
-        if (!companyId) {
-            $('#assignModalError').text('Please select a company.').removeClass('d-none');
-            return;
-        }
+        if (!companyId) { $('#assignModalError').text('Please select a company.').removeClass('d-none'); return; }
         if (!leadId || !locationId) return;
-        const $btn = $(this);
-        $btn.prop('disabled', true);
+
+        const $btn = $(this).prop('disabled', true);
         $('#assignModalError').addClass('d-none');
+
         $.ajax({
             url: '/leads/' + leadId + '/assign',
             type: 'POST',
@@ -378,25 +327,21 @@ $(document).ready(function() {
             success: function(res) {
                 if (res.success) {
                     bootstrap.Modal.getInstance(document.getElementById('assignLeadModal')).hide();
-                    loadLeads(currentPage);
-                    if (typeof Toast !== 'undefined') {
-                        Toast.create('success', res.message);
-                    } else {
-                        alert(res.message);
-                    }
+                    leadsTable.ajax.reload(null, false);
+                    if (typeof Toast !== 'undefined') Toast.create('success', res.message);
+                    else alert(res.message);
                 } else {
                     $('#assignModalError').text(res.message || 'Assign failed').removeClass('d-none');
                     $btn.prop('disabled', false);
                 }
             },
             error: function(xhr) {
-                const msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to assign. Please try again.';
+                const msg = xhr.responseJSON?.message || 'Unable to assign. Please try again.';
                 $('#assignModalError').text(msg).removeClass('d-none');
                 $btn.prop('disabled', false);
             }
         });
     });
 });
-} // End initializePage
 </script>
 @endsection
