@@ -46,6 +46,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserRoleController;
 use App\Http\Controllers\VehicleModel\VehicleModelController;
 use App\Http\Controllers\Variant\VariantController;
+use App\Http\Controllers\Reports\ReportController;
 use Illuminate\Support\Facades\Route;
 
 // layout
@@ -849,5 +850,17 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/{lead}/tags', [LeadTagController::class, 'index'])->name('tags.index')->middleware('permission:leads:tags:view');
     Route::post('/{lead}/tags', [LeadTagController::class, 'store'])->name('tags.store')->middleware('permission:leads:tags:create');
     Route::delete('/tags/{tag}', [LeadTagController::class, 'destroy'])->name('tags.destroy')->middleware('permission:leads:tags:delete');
+  });
+
+  // ========== REPORTS ==========
+  Route::prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', [ReportController::class, 'index'])->name('index')->middleware('permission:reports:view');
+    Route::get('/lead-summary', [ReportController::class, 'leadSummary'])->name('lead-summary')->middleware('permission:reports:view');
+    Route::get('/follow-up', [ReportController::class, 'followUp'])->name('follow-up')->middleware('permission:reports:view');
+    Route::get('/employee-performance', [ReportController::class, 'employeePerformance'])->name('employee-performance')->middleware('permission:reports:view');
+    Route::get('/vehicle-interest', [ReportController::class, 'vehicleInterest'])->name('vehicle-interest')->middleware('permission:reports:view');
+    Route::get('/lead-source', [ReportController::class, 'leadSource'])->name('lead-source')->middleware('permission:reports:view');
+    Route::get('/location-wise', [ReportController::class, 'locationWise'])->name('location-wise')->middleware('permission:reports:view');
+    Route::get('/likely-purchase', [ReportController::class, 'likelyPurchase'])->name('likely-purchase')->middleware('permission:reports:view');
   });
 });
