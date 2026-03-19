@@ -1,9 +1,9 @@
 /.phpunit.cache
-# /node_modules
+/node_modules
 
-# /public/build
-# /public/hot
-# /public/storage
+/public/build
+/public/hot
+/public/storage
 /storage/*.key
 /vendor
 
@@ -22,8 +22,9 @@ yarn-error.log
 /.idea
 /.vscode
 
-# !/public/assets
-# !/public/assets/*
-# /public/css
-# /public/js
+!/public/assets
+!/public/assets/*
+/public/css
+/public/js
 .env
+node_modules/.vite/deps/@popperjs_core_dist_umd_popper__min.js.map
