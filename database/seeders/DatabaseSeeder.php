@@ -25,22 +25,22 @@ class DatabaseSeeder extends Seeder
       ]
     );
 
-    $this->call([
-      LocationSeeder::class,
-      SegmentSeeder::class,
-      ColourSeeder::class,
-      TransmissionSeeder::class,
-      FuelTypeSeeder::class,
-      CompanySeeder::class,
-      DealerLocationSeeder::class,
-      VehicleModelSeeder::class,
-      VariantSeeder::class,
-      LeadMasterSeeder::class,
-      StatusSourceSeeder::class,
-      DepartmentSeeder::class,
-      DesignationSeeder::class,
-      RolesPermissionSeeder::class,
-    ]);
+    // $this->call([
+    //   LocationSeeder::class,
+    //   SegmentSeeder::class,
+    //   ColourSeeder::class,
+    //   TransmissionSeeder::class,
+    //   FuelTypeSeeder::class,
+    //   CompanySeeder::class,
+    //   DealerLocationSeeder::class,
+    //   VehicleModelSeeder::class,
+    //   VariantSeeder::class,
+    //   LeadMasterSeeder::class,
+    //   StatusSourceSeeder::class,
+    //   DepartmentSeeder::class,
+    //   DesignationSeeder::class,
+    //   RolesPermissionSeeder::class,
+    // ]);
 
   }
 }
