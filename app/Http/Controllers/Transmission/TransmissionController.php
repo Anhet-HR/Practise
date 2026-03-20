@@ -37,7 +37,7 @@ class TransmissionController extends Controller
 
     public function show(Transmission $transmission)
     {
-        return view('transmissions.show', compact('transmission'));
+        return redirect()->route('transmissions.edit', $transmission);
     }
 
     public function edit(Transmission $transmission)

@@ -85,8 +85,7 @@ class VariantController extends Controller
 
     public function show(Variant $variant)
     {
-        $variant->load(['vehicleModel', 'fuelTypes', 'transmissions', 'colours']);
-        return view('variants.show', compact('variant'));
+        return redirect()->route('variants.edit', $variant);
     }
 
     public function edit(Variant $variant)

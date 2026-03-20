@@ -50,7 +50,7 @@ class DealerLocationController extends Controller
 
     public function show(DealerLocation $dealerLocation)
     {
-        return view('dealer-locations.show', compact('dealerLocation'));
+        return redirect()->route('dealer-locations.edit', $dealerLocation);
     }
 
     public function edit(DealerLocation $dealerLocation)
