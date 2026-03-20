@@ -41,7 +41,7 @@ class SubSegmentController extends Controller
 
     public function show(SubSegment $subsegment)
     {
-        return view('subsegment.show', compact('subsegment'));
+        return redirect()->route('subsegment.edit', $subsegment);
     }
 
     public function edit(SubSegment $subsegment)

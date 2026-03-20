@@ -45,7 +45,7 @@ class SegmentController extends Controller
 
     public function show(Segment $segment)
     {
-        return view('segments.show', compact('segment'));
+        return redirect()->route('segments.edit', $segment);
     }
 
     public function edit(Segment $segment)

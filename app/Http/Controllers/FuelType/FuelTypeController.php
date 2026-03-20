@@ -36,7 +36,7 @@ class FuelTypeController extends Controller
 
     public function show(FuelType $fuelType)
     {
-        return view('fuel-types.show', compact('fuelType'));
+        return redirect()->route('fuel-types.edit', $fuelType);
     }
 
     public function edit(FuelType $fuelType)
