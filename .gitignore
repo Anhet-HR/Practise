@@ -28,3 +28,5 @@ yarn-error.log
 /public/js
 .env
 node_modules/.vite/deps/@popperjs_core_dist_umd_popper__min.js.map
+node_modules
+/node_modules

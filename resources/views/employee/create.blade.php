@@ -114,6 +114,7 @@
                             name="date_of_joining"
                             class="form-control @error('date_of_joining') is-invalid @enderror"
                             value="{{ old('date_of_joining',date('Y-m-d')) }}"
+                            max="{{ date('Y-m-d') }}"
 
                         >
                         @error('date_of_joining')
@@ -178,23 +179,6 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-
-                     <div class="col-md-4">
-                        <label class="form-label">
-                            Is Managed <span class="text-danger">*</span>
-                        </label>
-                        <div class="form-check form-switch">
-                            <input type="hidden" name="reporting_status" value="0">
-                            <input class="form-check-input"
-                                class="form-check-input"
-                                name="reporting_status"
-                                type="checkbox"
-                                id="reporting_status"
-                                value="1"
-                                {{ old('reporting_status') == 1 ? 'checked' : '' }}
-                                style="width:40px;height:20px;cursor:pointer;">
-                            </div>
-                        </div>
 
                 </div>
 
@@ -445,11 +429,6 @@
             document.getElementById('role').classList.remove('d-none');
         }
 
-        const reportingStatus = document.getElementById('reporting_status');
-        if (reportingStatus && reportingStatus.checked) {
-            document.getElementById('organization').classList.add('d-none');
-            document.getElementById('organization_title').classList.add('d-none');
-        }
     });
 
     const toggleEmpPassword = document.getElementById('toggleEmpPassword');
@@ -706,15 +685,6 @@ function initializeEmployeeCreatePage() {
         loadSubsegmentsForSelected();
     @endif
 
-    $('#reporting_status').on('change', function () {
-        if ($(this).is(':checked')) {
-            $('#organization').addClass('d-none');
-            $('#organization_title').addClass('d-none');
-        } else {
-            $('#organization').removeClass('d-none');
-            $('#organization_title').removeClass('d-none');
-        }
-    });
 }
 </script>
 

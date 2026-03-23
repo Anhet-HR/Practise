@@ -473,7 +473,8 @@
                             <div class="col-md-6">
                                 <label class="form-label">Next Follow-up Date</label>
                                 <input type="date" name="next_follow_up" class="form-control @error('next_follow_up') is-invalid @enderror"
-                                       value="{{ old('next_follow_up', $lead->next_follow_up ? $lead->next_follow_up->format('Y-m-d') : '') }}">
+                                       value="{{ old('next_follow_up', $lead->next_follow_up ? $lead->next_follow_up->format('Y-m-d') : '') }}"
+                                       min="{{ date('Y-m-d') }}">
                                 @error('next_follow_up')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror

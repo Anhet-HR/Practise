@@ -117,7 +117,8 @@
                             type="date"
                             name="date_of_joining"
                             class="form-control @error('date_of_joining') is-invalid @enderror"
-                            value="{{ old('date_of_joining', optional($employee->date_of_joining)->format('Y-m-d')) }}">
+                            value="{{ old('date_of_joining', optional($employee->date_of_joining)->format('Y-m-d')) }}"
+                            max="{{ date('Y-m-d') }}">
 
                         @error('date_of_joining')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -174,27 +175,6 @@
                         @enderror
                     </div>
 
-                    <div class="col-md-4">
-                        <label class="form-label">
-                            Is Managed <span class="text-danger">*</span>
-                        </label>
-
-                        <div class="form-check form-switch">
-                            <!-- OFF value -->
-                            <input type="hidden" name="reporting_status" value="0">
-
-                            <!-- ON value -->
-                            <input
-                                class="form-check-input"
-                                type="checkbox"
-                                id="reporting_status"
-                                name="reporting_status"
-                                value="1"
-                                style="width:40px;height:20px;cursor:pointer;"
-                                {{ old('reporting_status', optional($employee->user)->reporting_status ?? 0) == 1 ? 'checked' : '' }}
-                            >
-                        </div>
-                    </div>
                 </div>
 
                 {{-- USER DETAILS --}}
@@ -292,13 +272,9 @@
 
                 </div>
 
-                @php
-                    $reportingStatus = old('reporting_status', optional($employee->user)->reporting_status ?? 0);
-                @endphp
-
                 {{-- ORGANIZATION DETAILS --}}
-                <div class="form-section-title mt-4 {{ $reportingStatus == 0 ? '' : 'd-none' }}" id="organization_title">Organization Details </div>
-                <div class="row g-3  {{ $reportingStatus == 0 ? '' : 'd-none' }}" id="organization">
+                <div class="form-section-title mt-4" id="organization_title">Organization Details </div>
+                <div class="row g-3" id="organization">
 
                     <div class="col-md-4 mb-3">
                         <label class="form-label">
@@ -700,20 +676,6 @@ function initializeEmployeeEditPage() {
     $('#reporting-search').on('input', function () {
         clearTimeout(reportingSearchTimeout);
         reportingSearchTimeout = setTimeout(filterReportingBySearch, 150);
-    });
-
-    $('#reporting_status').on('change', function () {
-
-        if ($(this).is(':checked')) {
-            // checked → keep hidden
-            $('#organization').addClass('d-none');
-            $('#organization_title').addClass('d-none');
-        } else {
-            // unchecked → show
-            $('#organization').removeClass('d-none');
-            $('#organization_title').removeClass('d-none');
-        }
-
     });
 
 });

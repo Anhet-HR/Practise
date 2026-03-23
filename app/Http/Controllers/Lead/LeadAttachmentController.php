@@ -8,14 +8,27 @@ use App\Models\LeadAttachment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class LeadAttachmentController extends Controller
 {
+    private const ALLOWED_TITLES = [
+        'Aadhar',
+        'PAN',
+        'ID Proof',
+        'Address Proof',
+        'Others',
+    ];
+
     public function store(Request $request, Lead $lead)
     {
         $request->validate([
-            'title' => 'required|string|max:255',
-            'file' => 'required|file|mimes:jpeg,png,pdf|max:10240', // 10MB max, only JPEG, PNG, PDF
+            'title' => ['required', Rule::in(self::ALLOWED_TITLES)],
+            'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:2048',
+        ], [
+            'title.in' => 'Please select a valid attachment title.',
+            'file.mimes' => 'Unsupported file type. Allowed types: JPG, JPEG, PNG, PDF.',
+            'file.max' => 'Attachment size must not exceed 2MB.',
         ]);
 
         if ($request->hasFile('file')) {

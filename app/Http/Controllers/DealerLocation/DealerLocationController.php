@@ -7,23 +7,48 @@ use App\Jobs\ProcessDealerLocationImport;
 use App\Models\Company;
 use App\Models\DealerLocation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class DealerLocationController extends Controller
 {
+    private function getCurrentCompanyId(): ?int
+    {
+        $user = Auth::user();
+        if (!$user || $user->hasRole('superadmin')) {
+            return null;
+        }
+        return $user->employee?->company_id ? (int) $user->employee->company_id : null;
+    }
+
+    private function ensureCompanyAccess(int $companyId): void
+    {
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null && $currentCompanyId !== $companyId) {
+            abort(403, 'You can access only your company records.');
+        }
+    }
+
     public function index(Request $request) {
+        $currentCompanyId = $this->getCurrentCompanyId();
         $dealerLocations = DealerLocation::with('company')
             ->when($request->name, fn($q) => $q->where('name', 'like', '%'.$request->name.'%'))
             ->when($request->code, fn($q) => $q->where('code', $request->code))
             ->when($request->company_id, fn($q) => $q->where('company_id', $request->company_id))
             ->when($request->status, fn($q) => $q->where('status', $request->status))
+            ->when($currentCompanyId !== null, fn($q) => $q->where('company_id', $currentCompanyId))
             ->paginate(10);
 
-        $companies = Company::active()->get();
+        $companies = Company::active()
+            ->when($currentCompanyId !== null, fn($q) => $q->where('id', $currentCompanyId))
+            ->get();
         return view('dealer-locations.index', compact('dealerLocations', 'companies'));
     }
 
     public function create() {
-      $companies = Company::active()->get();
+      $currentCompanyId = $this->getCurrentCompanyId();
+      $companies = Company::active()
+          ->when($currentCompanyId !== null, fn($q) => $q->where('id', $currentCompanyId))
+          ->get();
       return view('dealer-locations.create', compact('companies'));
     }
 
@@ -41,6 +66,7 @@ class DealerLocationController extends Controller
             'email' => 'nullable|email|max:255',
             'status' => 'required|in:active,inactive',
         ]);
+        $this->ensureCompanyAccess((int) $validated['company_id']);
 
         DealerLocation::create($validated);
 
@@ -55,7 +81,11 @@ class DealerLocationController extends Controller
 
     public function edit(DealerLocation $dealerLocation)
     {
-        $companies = Company::active()->get();
+        $this->ensureCompanyAccess((int) $dealerLocation->company_id);
+        $currentCompanyId = $this->getCurrentCompanyId();
+        $companies = Company::active()
+            ->when($currentCompanyId !== null, fn($q) => $q->where('id', $currentCompanyId))
+            ->get();
         return view('dealer-locations.edit', compact('dealerLocation', 'companies'));
     }
 
@@ -73,6 +103,8 @@ class DealerLocationController extends Controller
             'email' => 'nullable|email|max:255',
             'status' => 'required|in:active,inactive',
         ]);
+        $this->ensureCompanyAccess((int) $dealerLocation->company_id);
+        $this->ensureCompanyAccess((int) $validated['company_id']);
 
         $dealerLocation->update($validated);
 
@@ -82,6 +114,7 @@ class DealerLocationController extends Controller
 
     public function destroy(DealerLocation $dealerLocation)
     {
+        $this->ensureCompanyAccess((int) $dealerLocation->company_id);
         if ($dealerLocation->vehicleModels()->count() > 0) {
             return back()->with('error', 'Cannot delete dealer location with vehicle models.');
         }

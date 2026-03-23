@@ -187,6 +187,9 @@
 <script>
 $(document).ready(function() {
     const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
+    const isTeleCaller = {{ auth()->user()->hasRole('tele-caller') ? 'true' : 'false' }};
+    const currentUserCompanyId = '{{ auth()->user()->employee->company_id ?? '' }}';
+    const currentUserName = @json(auth()->user()->name ?? '');
     $('.assign-lead-btn').on('click', function() {
         const leadId = $(this).data('lead-id');
         const leadCompanyId = $(this).data('lead-company-id') || '';
@@ -202,6 +205,8 @@ $(document).ready(function() {
         $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', true);
         $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
+        $('#assignTeleCallerName').addClass('d-none').val('');
+        $('#assignTeleCallerId').removeClass('d-none');
 
         // Prefill tele-caller and sales consultant for super admin or assigned tele-caller once dropdowns load
         window.assignLeadCurrentUserId = currentUserId;
@@ -217,9 +222,22 @@ $(document).ready(function() {
                     $('#assignLocationId').val(leadLocationId).trigger('change');
                 }, 400);
             }
+        } else if (!isSuperAdmin && currentUserCompanyId) {
+            $('#assignCompanyId').val(currentUserCompanyId).trigger('change');
         } else {
             $('#assignCompanyId').val('');
             $('#assignModalNoCompany').removeClass('d-none');
+        }
+
+        if (!isSuperAdmin && currentUserCompanyId) {
+            $('#assignCompanyId').prop('disabled', true);
+        } else {
+            $('#assignCompanyId').prop('disabled', false);
+        }
+
+        if (!isSuperAdmin && isTeleCaller) {
+            $('#assignTeleCallerName').val(currentUserName).removeClass('d-none');
+            $('#assignTeleCallerId').addClass('d-none').prop('disabled', true).val(currentUserId || '');
         }
         new bootstrap.Modal(document.getElementById('assignLeadModal')).show();
     });
@@ -247,14 +265,14 @@ $(document).ready(function() {
 
     $('#assignLocationId').on('change', function() {
         const locationId = $(this).val();
-        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', !locationId);
+        $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', !locationId || (!isSuperAdmin && isTeleCaller));
         $('#assignSalesConsultantId').html('<option value=\"\">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
         $('#assignSubmitBtn').prop('disabled', true);
         if (locationId) {
             $('#assignTeleCallerId').html('<option value=\"\">Loading...</option>');
             $('#assignSalesConsultantId').html('<option value=\"\">Loading...</option>');
             $.get('{{ url("leads/ajax/assignable-users") }}/' + locationId, function(data) {
-                $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', false);
+                $('#assignTeleCallerId').html('<option value=\"\">Select Tele-caller</option>').prop('disabled', !isSuperAdmin && isTeleCaller);
                 (data.tele_callers || []).forEach(function(c) {
                     $('#assignTeleCallerId').append('<option value=\"' + c.id + '\">' + c.name + ' (' + (c.email || '') + ')</option>');
                 });
@@ -271,6 +289,12 @@ $(document).ready(function() {
                     if (window.assignLeadPreload.salesConsultantId) $('#assignSalesConsultantId').val(window.assignLeadPreload.salesConsultantId);
                     $('#assignTeleCallerId, #assignSalesConsultantId').trigger('change');
                     window.assignLeadPreload = null;
+                }
+
+                if (!isSuperAdmin && isTeleCaller && window.assignLeadCurrentUserId) {
+                    $('#assignTeleCallerId').val(window.assignLeadCurrentUserId);
+                    $('#assignTeleCallerName').val(currentUserName).removeClass('d-none');
+                    $('#assignTeleCallerId').addClass('d-none').prop('disabled', true);
                 }
             }).fail(function() {
                 $('#assignTeleCallerId').html('<option value=\"\">Error loading tele-callers</option>');

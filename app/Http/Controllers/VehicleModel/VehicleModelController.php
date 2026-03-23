@@ -12,37 +12,73 @@ use App\Models\Colour;
 use App\Models\Company;
 use App\Models\DealerLocation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 class VehicleModelController extends Controller
 {
+    private function getCurrentCompanyId(): ?int
+    {
+        $user = Auth::user();
+        if (!$user || $user->hasRole('superadmin')) {
+            return null;
+        }
+        return $user->employee?->company_id ? (int) $user->employee->company_id : null;
+    }
+
+    private function ensureModelCompanyAccess(VehicleModel $vehicleModel): void
+    {
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId === null) {
+            return;
+        }
+
+        $hasAccess = $vehicleModel->companies()->where('companies.id', $currentCompanyId)->exists();
+        if (!$hasAccess) {
+            abort(403, 'You can access only your company records.');
+        }
+    }
+
     public function index(Request $request) {
+      $currentCompanyId = $this->getCurrentCompanyId();
       $models = VehicleModel::with(['segment', 'transmissions', 'fuelTypes', 'colours', 'companies', 'dealerLocations'])
           ->when($request->name, fn($q) => $q->where('name', 'like', '%'.$request->name.'%'))
           ->when($request->segment_id, fn($q) => $q->where('segment_id', $request->segment_id))
           ->when($request->fuel_type_id, fn($q) => $q->whereHas('fuelTypes', fn($query) => $query->where('fuel_type_id', $request->fuel_type_id)))
           ->when($request->company_id, fn($q) => $q->whereHas('companies', fn($query) => $query->where('company_id', $request->company_id)))
+          ->when($currentCompanyId !== null, fn($q) => $q->whereHas('companies', fn($query) => $query->where('company_id', $currentCompanyId)))
           ->orderBy('name')
           ->paginate(10);
 
-      $activeModels = VehicleModel::active()->count();
-      $inactiveModels = VehicleModel::inactive()->count();
+      $activeModels = VehicleModel::active()
+          ->when($currentCompanyId !== null, fn($q) => $q->whereHas('companies', fn($query) => $query->where('company_id', $currentCompanyId)))
+          ->count();
+      $inactiveModels = VehicleModel::inactive()
+          ->when($currentCompanyId !== null, fn($q) => $q->whereHas('companies', fn($query) => $query->where('company_id', $currentCompanyId)))
+          ->count();
 
       $segments = Segment::active()->get();
       $fuelTypes = FuelType::active()->get();
-      $companies = Company::active()->get();
+      $companies = Company::active()
+          ->when($currentCompanyId !== null, fn($q) => $q->where('id', $currentCompanyId))
+          ->get();
 
       return view('vehicle-models.index', compact('models', 'activeModels', 'inactiveModels', 'segments', 'fuelTypes', 'companies'));
     }
 
     // create
     public function create() {
+        $currentCompanyId = $this->getCurrentCompanyId();
         $segments = Segment::active()->get();
         $transmissions = Transmission::active()->get();
         $fuelTypes = FuelType::active()->get();
         $colours = Colour::active()->get();
-        $dealerLocations = DealerLocation::active()->get();
-        $companies = Company::active()->get();
+        $dealerLocations = DealerLocation::active()
+            ->when($currentCompanyId !== null, fn($q) => $q->where('company_id', $currentCompanyId))
+            ->get();
+        $companies = Company::active()
+            ->when($currentCompanyId !== null, fn($q) => $q->where('id', $currentCompanyId))
+            ->get();
         $existingModels = VehicleModel::active()->get(['id', 'name']);
 
         return view('vehicle-models.create', compact('segments', 'transmissions', 'fuelTypes', 'colours', 'dealerLocations', 'companies', 'existingModels'));
@@ -65,6 +101,14 @@ class VehicleModelController extends Controller
             'company_ids.*' => 'exists:companies,id',
             'status' => 'required|in:active,inactive',
         ]);
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null) {
+            $validated['company_ids'] = [(int) $currentCompanyId];
+            $validated['dealer_location_ids'] = DealerLocation::whereIn('id', (array) $validated['dealer_location_ids'])
+                ->where('company_id', $currentCompanyId)
+                ->pluck('id')
+                ->toArray();
+        }
 
         $vehicleModel = VehicleModel::create([
             'name' => $validated['name'],
@@ -85,18 +129,25 @@ class VehicleModelController extends Controller
 
     public function show(VehicleModel $vehicleModel)
     {
+        $this->ensureModelCompanyAccess($vehicleModel);
         $vehicleModel->load(['companies', 'dealerLocations', 'segment', 'transmissions', 'fuelTypes', 'colours']);
         return view('vehicle-models.show', compact('vehicleModel'));
     }
 
     public function edit(VehicleModel $vehicleModel)
     {
+        $this->ensureModelCompanyAccess($vehicleModel);
+        $currentCompanyId = $this->getCurrentCompanyId();
         $segments = Segment::active()->get();
         $transmissions = Transmission::active()->get();
         $fuelTypes = FuelType::active()->get();
         $colours = Colour::active()->get();
-        $companies = Company::active()->get();
-        $dealerLocations = DealerLocation::active()->get();
+        $companies = Company::active()
+            ->when($currentCompanyId !== null, fn($q) => $q->where('id', $currentCompanyId))
+            ->get();
+        $dealerLocations = DealerLocation::active()
+            ->when($currentCompanyId !== null, fn($q) => $q->where('company_id', $currentCompanyId))
+            ->get();
 
         return view('vehicle-models.edit', compact(
             'vehicleModel', 'segments', 'transmissions',
@@ -106,6 +157,7 @@ class VehicleModelController extends Controller
 
     public function update(Request $request, VehicleModel $vehicleModel)
     {
+        $this->ensureModelCompanyAccess($vehicleModel);
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:vehicle_models,name,' . $vehicleModel->id,
             'segment_id' => 'required|exists:segments,id',
@@ -121,6 +173,14 @@ class VehicleModelController extends Controller
             'company_ids.*' => 'exists:companies,id',
             'status' => 'required|in:active,inactive',
         ]);
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null) {
+            $validated['company_ids'] = [(int) $currentCompanyId];
+            $validated['dealer_location_ids'] = DealerLocation::whereIn('id', (array) $validated['dealer_location_ids'])
+                ->where('company_id', $currentCompanyId)
+                ->pluck('id')
+                ->toArray();
+        }
 
         $vehicleModel->update([
             'name' => $validated['name'],
@@ -141,6 +201,7 @@ class VehicleModelController extends Controller
 
     public function destroy(VehicleModel $vehicleModel)
     {
+        $this->ensureModelCompanyAccess($vehicleModel);
         $vehicleModel->delete();
 
         return redirect()->route('vehicle-models.index')
@@ -230,6 +291,7 @@ class VehicleModelController extends Controller
     public function getFuelTypes(VehicleModel $vehicleModel)
     {
         try {
+            $this->ensureModelCompanyAccess($vehicleModel);
             // Debug logging
             Log::info('Getting fuel types for vehicle model', ['model_id' => $vehicleModel->id, 'model_name' => $vehicleModel->name]);
 
