@@ -74,6 +74,9 @@
                     <button type="button" id="applyFilters" class="btn btn-primary" title="Filter">
                         <i class='bx bx-filter'></i> Filter
                     </button>
+                    <button type="button" id="exportEmployees" class="btn btn-success" title="Export">
+                        <i class='bx bx-export'></i> Export
+                    </button>
                     <button type="button" id="resetFilters" class="btn btn-secondary" title="Reset">
                         <i class='bx bx-reset'></i> Reset
                     </button>
@@ -195,6 +198,17 @@ function initializePage() {
 
     $(document).ready(function() {
         loadEmployees(1);
+
+        $('#exportEmployees').on('click', function() {
+            const params = new URLSearchParams({
+                search: $('#searchInput').val() || '',
+                company_id: $('#filterCompany').val() || '',
+                segment_id: $('#filterSegment').val() || '',
+                designation_id: $('#filterDesignation').val() || '',
+                employee_status: $('#filterStatus').val() || ''
+            });
+            window.location.href = '{{ route("employee.export") }}?' + params.toString();
+        });
 
         $('#applyFilters').on('click', function() {
             loadEmployees(1);

@@ -741,6 +741,10 @@ Route::middleware(['auth'])->group(function () {
       ->name('store')
       ->middleware('permission:employee:create');
 
+    Route::get('/export', [EmployeeController::class, 'export'])
+      ->name('export')
+      ->middleware('permission:employee:view');
+
     Route::get('/ajax/employees-by-company/{company}', [EmployeeController::class, 'employeesByCompany'])
       ->name('employeesByCompany')
       ->middleware('permission:employee:view');

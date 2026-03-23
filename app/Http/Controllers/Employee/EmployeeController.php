@@ -18,6 +18,43 @@ use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
 {
+    private function buildEmployeeQuery(Request $request)
+    {
+        $query = Employee::with([
+            'designation',
+            'company',
+            'user',
+        ]);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('employee_name', 'like', "%{$search}%")
+                    ->orWhere('emp_code', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('mobile_number', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('company_id')) {
+            $query->where('company_id', $request->company_id);
+        }
+
+        if ($request->filled('segment_id')) {
+            $query->whereJsonContains('segment_id', (int) $request->segment_id);
+        }
+
+        if ($request->filled('designation_id')) {
+            $query->where('designation_id', $request->designation_id);
+        }
+
+        if ($request->filled('employee_status')) {
+            $query->where('employee_status', $request->employee_status);
+        }
+
+        return $query;
+    }
+
     public function index()
     {
         $companies    = Company::where('status', 'active')->get();
@@ -32,42 +69,7 @@ class EmployeeController extends Controller
      */
     public function getData(Request $request)
     {
-        $query = Employee::with([
-            'designation',
-            'company',
-            'user',
-        ]);
-
-        // Text search (name, emp_code, email)
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('employee_name', 'like', "%{$search}%")
-                    ->orWhere('emp_code', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('mobile_number', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by company
-        if ($request->filled('company_id')) {
-            $query->where('company_id', $request->company_id);
-        }
-
-        // Filter by segment
-        if ($request->filled('segment_id')) {
-            $query->whereJsonContains('segment_id', (int) $request->segment_id);
-        }
-
-        // Filter by designation
-        if ($request->filled('designation_id')) {
-            $query->where('designation_id', $request->designation_id);
-        }
-
-        // Filter by employee status
-        if ($request->filled('employee_status')) {
-            $query->where('employee_status', $request->employee_status);
-        }
+        $query = $this->buildEmployeeQuery($request);
 
         $employees = $query->orderBy('employee_name')->paginate(25)->withPath(route('employee.index'));
 
@@ -76,6 +78,56 @@ class EmployeeController extends Controller
             'html'      => view('employee.partials.table-rows', compact('employees'))->render(),
             'pagination' => view('employee.partials.pagination', compact('employees'))->render(),
         ]);
+    }
+
+    public function export(Request $request)
+    {
+        $employees = $this->buildEmployeeQuery($request)
+            ->orderBy('employee_name')
+            ->get();
+
+        $headers = [
+            'Content-Type'        => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="employees_' . now()->format('Ymd_His') . '.csv"',
+        ];
+
+        return response()->stream(function () use ($employees) {
+            $output = fopen('php://output', 'w');
+
+            fputcsv($output, [
+                'Emp Code',
+                'MILE ID',
+                'Employee Name',
+                'Date of Joining',
+                'Mobile Number',
+                'Email',
+                'Designation',
+                'Company',
+                'Segment',
+                'Status',
+            ]);
+
+            foreach ($employees as $employee) {
+                $segmentNames = Segment::whereIn('id', (array) ($employee->segment_id ?? []))
+                    ->pluck('name')
+                    ->implode(', ');
+
+                fputcsv($output, [
+                    $employee->emp_code,
+                    $employee->mile_id,
+                    $employee->employee_name,
+                    optional($employee->date_of_joining)->format('Y-m-d'),
+                    $employee->mobile_number,
+                    $employee->email,
+                    optional($employee->designation)->designation_name,
+                    optional($employee->company)->name,
+                    $segmentNames,
+                    $employee->employee_status,
+                ]);
+            }
+
+            fclose($output);
+        }, 200, $headers);
     }
 
     public function create()
@@ -197,10 +249,10 @@ class EmployeeController extends Controller
                 'max:50',
                 'unique:employees,emp_code',
             ],
-            'mile_id'         => 'required|string|max:50',
+            'mile_id'         => 'required|string|max:50|unique:employees,mile_id',
             'employee_name'   => 'required|string|max:255',
-            'date_of_joining' => 'required|date',
-            'mobile_number'   => 'required|digits:10',
+            'date_of_joining' => 'required|date|before_or_equal:today',
+            'mobile_number'   => 'required|digits:10|unique:employees,mobile_number',
             'email'           => [
                 'required',
                 'email',
@@ -208,7 +260,7 @@ class EmployeeController extends Controller
                 'unique:users,email',
             ],
             'designation_id'  => 'required|exists:designations,id',
-            'reporting_status' => 'required|boolean',
+            'reporting_status' => 'nullable|boolean',
             'is_user'         => 'nullable|in:yes,no',
             'role_id'         => 'nullable|exists:roles,id',
             'password'        => 'nullable|min:8',
@@ -218,7 +270,9 @@ class EmployeeController extends Controller
         // --------------------------------------------------
         // 2. IF reporting_status = OFF (0) → FULL VALIDATION
         // --------------------------------------------------
-        if ($request->reporting_status == 0) {
+        $reportingStatus = $request->boolean('reporting_status');
+
+        if (! $reportingStatus) {
             $rules = array_merge($rules, [
                 'company_id'           => 'required|exists:companies,id',
                 'segment_id'           => 'required|array',
@@ -467,10 +521,19 @@ class EmployeeController extends Controller
                 'max:50',
                 Rule::unique('employees', 'emp_code')->ignore($employee->id),
             ],
-            'mile_id'         => 'required|string|max:50',
+            'mile_id'         => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('employees', 'mile_id')->ignore($employee->id),
+            ],
             'employee_name'   => 'required|string|max:255',
-            'date_of_joining' => 'required|date',
-            'mobile_number'   => 'required|digits:10',
+            'date_of_joining' => 'required|date|before_or_equal:today',
+            'mobile_number'   => [
+                'required',
+                'digits:10',
+                Rule::unique('employees', 'mobile_number')->ignore($employee->id),
+            ],
             'email'           => [
                 'required',
                 'email',
@@ -478,7 +541,7 @@ class EmployeeController extends Controller
                 Rule::unique('users', 'email')->ignore(optional($user)->id),
             ],
             'designation_id'  => 'required|exists:designations,id',
-            'reporting_status' => 'required|boolean',
+            'reporting_status' => 'nullable|boolean',
             'is_user'         => 'nullable|in:yes,no',
             'role_id'         => 'nullable|exists:roles,id',
             'password'        => 'nullable|min:8',
@@ -487,7 +550,9 @@ class EmployeeController extends Controller
             'left_date'       => 'nullable|date',
         ];
 
-        if ($request->reporting_status == 0) {
+        $reportingStatus = $request->boolean('reporting_status');
+
+        if (! $reportingStatus) {
             $rules = array_merge($rules, [
                 'company_id'           => 'required|exists:companies,id',
                 'segment_id'           => 'required|array',
