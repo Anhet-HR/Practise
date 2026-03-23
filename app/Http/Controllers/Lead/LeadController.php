@@ -37,16 +37,31 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 class LeadController extends Controller
 {
     use AuthorizesRequests;
+
+    private function getScopedCompaniesForUser(User $user)
+    {
+        if ($user->hasRole('superadmin')) {
+            return Company::active()->get();
+        }
+
+        $companyId = $user->employee?->company_id;
+        if (!$companyId) {
+            return collect();
+        }
+
+        return Company::active()->where('id', $companyId)->get();
+    }
     /**
      * Display a listing of the resource.
      */
     public function index()
     {
         try {
+            $authUser = Auth::user();
             $leadTypes = LeadType::all();
             $leadSources = LeadSource::all();
             $leadStatuses = LeadStatus::all();
-            $companies = Company::active()->get();
+            $companies = $this->getScopedCompaniesForUser($authUser);
             $statusSources = StatusSource::with('leadStatus')->get();
 
             return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses', 'companies', 'statusSources'));
@@ -137,12 +152,13 @@ class LeadController extends Controller
     public function create()
     {
         try {
+            $authUser = Auth::user();
             $enquiryTypes = EnquiryType::all();
             $leadTypes = LeadType::all();
             $leadSources = LeadSource::all();
             $leadStatuses = LeadStatus::all();
             $segments = Segment::active()->get();
-            $companies = Company::active()->get();
+            $companies = $this->getScopedCompaniesForUser($authUser);
             $customerLocations = Location::where('type', 'customer')->get();
             $dealerLocations = DealerLocation::all();
             $states = State::active()->orderBy('name')->get();
@@ -238,7 +254,7 @@ class LeadController extends Controller
                 'exchange_no_of_owners' => 'nullable|integer|min:0',
                 'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
                 'lead_response_id' => 'nullable|exists:status_sources,id',
-                'next_follow_up' => 'nullable|date',
+                'next_follow_up' => 'nullable|date|after_or_equal:today',
 
                 // Page 5 - Assignment
                 'company_id' => 'nullable|exists:companies,id',
@@ -357,7 +373,7 @@ class LeadController extends Controller
                 'tags.creator'
             ]);
 
-            $companies = Company::active()->get();
+            $companies = $this->getScopedCompaniesForUser(Auth::user());
 
             return view('lead.show', compact('lead', 'companies'));
         } catch (Exception $e) {
@@ -405,13 +421,15 @@ class LeadController extends Controller
 
     private function getLeadMasterData(): array
     {
+        $authUser = Auth::user();
+
         return [
             'enquiryTypes'    => EnquiryType::all(),
             'leadTypes'       => LeadType::all(),
             'leadSources'     => LeadSource::all(),
             'leadStatuses'    => LeadStatus::all(),
             'segments'        => Segment::active()->get(),
-            'companies'       => Company::active()->get(),
+            'companies'       => $this->getScopedCompaniesForUser($authUser),
             'states'          => State::active()->orderBy('name')->get(),
             'makes'           => Make::where('status', 'active')->orderBy('name')->get(),
             'fuelTypes'       => FuelType::active()->orderBy('name')->get(),
@@ -484,7 +502,7 @@ class LeadController extends Controller
                 'exchange_no_of_owners' => 'nullable|integer|min:0',
                 'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
                 'lead_response_id' => 'nullable|exists:status_sources,id',
-                'next_follow_up' => 'nullable|date',
+                'next_follow_up' => 'nullable|date|after_or_equal:today',
 
                 // Page 5 - Assignment
                 'company_id' => 'nullable|exists:companies,id',
@@ -576,6 +594,7 @@ class LeadController extends Controller
         try {
             $user = Auth::user();
             $isSuperAdmin = $user->hasRole('superadmin');
+            $currentCompanyId = $user->employee?->company_id;
 
             if ($isSuperAdmin) {
                 // Super admin: can set company, location, tele-caller (required) and sales consultant (optional)
@@ -603,6 +622,12 @@ class LeadController extends Controller
                         'message' => 'Selected tele-caller has no employee record.',
                     ], 422);
                 }
+                if ($teleCallerEmployee->is_left === 'yes') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected tele-caller has left and cannot be assigned.',
+                    ], 422);
+                }
                 $teleLocations = is_array($teleCallerEmployee->dealer_location_id) ? $teleCallerEmployee->dealer_location_id : [];
                 if (!in_array((int)$validated['location_id'], array_map('intval', $teleLocations))) {
                     return response()->json([
@@ -626,6 +651,12 @@ class LeadController extends Controller
                         return response()->json([
                             'success' => false,
                             'message' => 'Selected sales consultant has no employee record.',
+                        ], 422);
+                    }
+                    if ($salesEmployee->is_left === 'yes') {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Selected sales consultant has left and cannot be assigned.',
                         ], 422);
                     }
                     $salesLocations = is_array($salesEmployee->dealer_location_id) ? $salesEmployee->dealer_location_id : [];
@@ -717,6 +748,13 @@ class LeadController extends Controller
                 'sales_consultant_id' => 'required|exists:users,id',
             ]);
 
+            if ($currentCompanyId && (int) $validated['company_id'] !== (int) $currentCompanyId) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You can only assign employees within your own company.',
+                ], 403);
+            }
+
             // Ensure company and location are not changed by tele-caller
             if ($lead->company_id && $lead->company_id != $validated['company_id']) {
                 return response()->json([
@@ -745,6 +783,12 @@ class LeadController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Selected sales consultant has no employee record.',
+                ], 422);
+            }
+            if ($assignedEmployee->is_left === 'yes') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected sales consultant has left and cannot be assigned.',
                 ], 422);
             }
             $empLocations = is_array($assignedEmployee->dealer_location_id) ? $assignedEmployee->dealer_location_id : [];
@@ -958,6 +1002,14 @@ class LeadController extends Controller
     public function getLocationsByCompany($companyId)
     {
         try {
+            $authUser = Auth::user();
+            if (!$authUser->hasRole('superadmin')) {
+                $currentCompanyId = $authUser->employee?->company_id;
+                if (!$currentCompanyId || (int) $currentCompanyId !== (int) $companyId) {
+                    return response()->json([], 403);
+                }
+            }
+
             $locations = DealerLocation::where('company_id', $companyId)
                 ->get(['id', 'name', 'state']);
 
@@ -989,16 +1041,31 @@ class LeadController extends Controller
     public function getAssignableUsers($locationId)
     {
         try {
+            $authUser = Auth::user();
+            $location = DealerLocation::findOrFail($locationId);
+
+            if (!$authUser->hasRole('superadmin')) {
+                $currentCompanyId = $authUser->employee?->company_id;
+                if (!$currentCompanyId || (int) $location->company_id !== (int) $currentCompanyId) {
+                    return response()->json([
+                        'tele_callers'      => [],
+                        'sales_consultants' => [],
+                    ]);
+                }
+            }
+
             // Base employees at this location
             $query = Employee::whereJsonContains('dealer_location_id', (int)$locationId)
                 ->where('is_user', 'yes')
                 ->where('employee_status', 'active')
+                ->where('is_left', 'no')
                 ->with('user.roles');
 
-            if (!Auth::user()->hasRole('superadmin')) {
-                $currentEmployeeId = Auth::user()->employee?->id;
+            if (!$authUser->hasRole('superadmin')) {
+                $currentEmployeeId = $authUser->employee?->id;
                 if ($currentEmployeeId !== null) {
                     $query->whereJsonContains('reporting_to', (int)$currentEmployeeId);
+                    $query->where('company_id', $authUser->employee?->company_id);
                 } else {
                     return response()->json([
                         'tele_callers'      => [],
@@ -1069,15 +1136,28 @@ class LeadController extends Controller
      */
     private function getSalesConsultantsForLocation($locationId)
     {
+        $authUser = Auth::user();
+        $location = DealerLocation::find($locationId);
+        if (!$location) {
+            return collect();
+        }
+
         // dealer_location_id and reporting_to are stored as JSON arrays of integers e.g. [1, 6]
         $query = Employee::whereJsonContains('dealer_location_id', (int)$locationId)
             ->where('is_user', 'yes')
-            ->where('employee_status', 'active');
+            ->where('employee_status', 'active')
+            ->where('is_left', 'no');
 
-        if (!Auth::user()->hasRole('superadmin')) {
-            $currentEmployeeId = Auth::user()->employee?->id;
+        if (!$authUser->hasRole('superadmin')) {
+            $currentCompanyId = $authUser->employee?->company_id;
+            if (!$currentCompanyId || (int) $location->company_id !== (int) $currentCompanyId) {
+                return collect();
+            }
+
+            $currentEmployeeId = $authUser->employee?->id;
             if ($currentEmployeeId !== null) {
                 $query->whereJsonContains('reporting_to', (int)$currentEmployeeId);
+                $query->where('company_id', $currentCompanyId);
             } else {
                 return collect(); // No employee record: non-superadmin sees no consultants
             }

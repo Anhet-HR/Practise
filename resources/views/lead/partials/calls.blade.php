@@ -155,7 +155,7 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Next Follow-up Date</label>
-                            <input type="date" name="next_follow_up_date" class="form-control">
+                            <input type="date" name="next_follow_up_date" class="form-control" min="{{ date('Y-m-d') }}">
                         </div>
                     </div>
                 </div>

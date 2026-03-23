@@ -8,6 +8,7 @@ use App\Models\LeadStatus;
 use App\Models\LeadSource;
 use App\Models\Segment;
 use App\Models\VehicleModel;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class Analytics extends Controller
@@ -15,6 +16,7 @@ class Analytics extends Controller
     public function index()
     {
         $currentYear = now()->year;
+        $user = Auth::user();
 
         // KPI Cards
         $totalLeads = Lead::count();
@@ -95,6 +97,28 @@ class Analytics extends Controller
             'data'   => $modelGroups->pluck('count')->values()->toArray(),
         ];
 
+        // Dashboard follow-up list
+        $todayFollowUpsQuery = Lead::with([
+            'leadStatus',
+            'company',
+            'location',
+        ])->whereDate('next_follow_up', today());
+
+        if ($user && $user->hasRole('tele-caller')) {
+            // Tele-caller: show only leads assigned to current user today (assignment date = today)
+            $todayFollowUpsQuery->whereHas('assignments', function ($q) use ($user) {
+                $q->where('assignment_type', 'tele_caller')
+                    ->where('user_id', $user->id)
+                    ->whereDate('created_at', today());
+            });
+        }
+
+        $todayFollowUps = $todayFollowUpsQuery
+            ->orderBy('next_follow_up')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
         return view('content.dashboard.dashboards-analytics', compact(
             'totalLeads',
             'newToday',
@@ -104,7 +128,8 @@ class Analytics extends Controller
             'leadsByStatus',
             'leadsBySource',
             'leadsBySegment',
-            'topVehicleModels'
+            'topVehicleModels',
+            'todayFollowUps'
         ));
     }
 }

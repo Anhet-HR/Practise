@@ -188,6 +188,7 @@
 
 function initializePage() {
     const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
+    const currentUserCompanyId = '{{ auth()->user()->employee->company_id ?? '' }}';
 
     function loadLeads(page) {
         page = page || 1;
@@ -284,9 +285,17 @@ function initializePage() {
                     $('#assignLocationId').val(leadLocationId).trigger('change');
                 }, 400);
             }
+        } else if (!isSuperAdmin && currentUserCompanyId) {
+            $('#assignCompanyId').val(currentUserCompanyId).trigger('change');
         } else {
             $('#assignCompanyId').val('');
             $('#assignModalNoCompany').removeClass('d-none');
+        }
+
+        if (!isSuperAdmin && currentUserCompanyId) {
+            $('#assignCompanyId').prop('disabled', true);
+        } else {
+            $('#assignCompanyId').prop('disabled', false);
         }
 
         new bootstrap.Modal(document.getElementById('assignLeadModal')).show();

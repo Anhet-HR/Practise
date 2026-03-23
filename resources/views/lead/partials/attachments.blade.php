@@ -71,12 +71,19 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">Title <span class="text-danger">*</span></label>
-                        <input type="text" name="title" class="form-control" required>
+                        <select name="title" class="form-select" required>
+                            <option value="">Select Title</option>
+                            <option value="Aadhar">Aadhar</option>
+                            <option value="PAN">PAN</option>
+                            <option value="ID Proof">ID Proof</option>
+                            <option value="Address Proof">Address Proof</option>
+                            <option value="Others">Others</option>
+                        </select>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">File <span class="text-danger">*</span></label>
-                        <input type="file" name="file" class="form-control" required accept=".jpeg,.jpg,.png,.pdf">
-                        <small class="text-muted">Allowed types: JPEG, PNG, PDF. Max file size: 10MB</small>
+                        <input type="file" name="file" class="form-control" required accept=".jpg,.jpeg,.png,.pdf">
+                        <small class="text-muted">Allowed types: JPG, JPEG, PNG, PDF. Max file size: 2MB</small>
                     </div>
                 </div>
                 <div class="modal-footer">

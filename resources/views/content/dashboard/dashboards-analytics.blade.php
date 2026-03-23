@@ -156,4 +156,58 @@
   </div>
 </div>
 
+{{-- Row 5: Today's Follow-ups --}}
+<div class="row mt-6">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title m-0">Today's Follow-ups</h5>
+        <a href="{{ route('reports.follow-up', ['period' => 'today']) }}" class="btn btn-sm btn-outline-primary">
+          View All
+        </a>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Lead Name</th>
+                <th>Mobile</th>
+                <th>Company</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Follow-up Date</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse($todayFollowUps as $lead)
+                <tr>
+                  <td>{{ $loop->iteration }}</td>
+                  <td>{{ $lead->first_name }} {{ $lead->last_name }}</td>
+                  <td>{{ $lead->mobile_no }}</td>
+                  <td>{{ $lead->company->name ?? '-' }}</td>
+                  <td>{{ $lead->location->name ?? '-' }}</td>
+                  <td>{{ $lead->leadStatus->name ?? '-' }}</td>
+                  <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d M Y') : '-' }}</td>
+                  <td>
+                    <a href="{{ route('leads.show', $lead->id) }}" class="btn btn-sm btn-outline-primary">
+                      <i class="bx bx-show"></i>
+                    </a>
+                  </td>
+                </tr>
+              @empty
+                <tr>
+                  <td colspan="8" class="text-center text-muted py-4">No follow-ups scheduled for today.</td>
+                </tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 @endsection

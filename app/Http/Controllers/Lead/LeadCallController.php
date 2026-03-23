@@ -9,6 +9,7 @@ use App\Models\LeadType;
 use App\Models\StatusSource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Carbon\Carbon;
 
 class LeadCallController extends Controller
 {
@@ -29,7 +30,7 @@ class LeadCallController extends Controller
             'message' => 'nullable|string',
             'lead_response' => 'nullable|exists:status_sources,id',
             'likely_purchase' => 'nullable|exists:lead_types,likely_purchase',
-            'next_follow_up_date' => 'nullable|date',
+            'next_follow_up_date' => 'nullable|date|after_or_equal:today',
         ]);
 
         $validated['created_by'] = Auth::id();
@@ -56,6 +57,14 @@ class LeadCallController extends Controller
 
     public function update(Request $request, LeadCall $call)
     {
+        if (Carbon::parse($call->call_date)->isToday()) {
+            $message = 'Today follow-ups cannot be edited.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+            return back()->with('error', $message);
+        }
+
         $validated = $request->validate([
             'call_date' => 'required|date',
             'number' => 'required|string|max:255',
@@ -65,7 +74,7 @@ class LeadCallController extends Controller
             'message' => 'nullable|string',
             'lead_response' => 'nullable|exists:status_sources,id',
             'likely_purchase' => 'nullable|exists:lead_types,likely_purchase',
-            'next_follow_up_date' => 'nullable|date',
+            'next_follow_up_date' => 'nullable|date|after_or_equal:today',
         ]);
 
         $call->update($validated);
