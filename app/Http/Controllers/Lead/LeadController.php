@@ -57,95 +57,78 @@ class LeadController extends Controller
     }
 
     /**
-     * Get paginated data for AJAX requests
+     * Get paginated lead data for list/search (AJAX).
      */
     public function getData(Request $request)
     {
-        try {
-            $query = Lead::with([
-                'leadType',
-                'leadSource',
-                'leadStatus',
-                'leadResponse.leadStatus',
-                'creator',
-                'assignedUser',
-                'teleCallers',
-                'salesConsultants',
-                'location',
-                'company'
-            ]);
+        $authUser = Auth::user();
 
-            // Role-based lead visibility
-            $authUser = Auth::user();
-            if (!$authUser->hasRole('superadmin')) {
-                if ($authUser->hasRole('tele-caller')) {
-                    $query->whereHas('assignments', function ($q) use ($authUser) {
-                        $q->where('user_id', $authUser->id)
-                          ->where('assignment_type', 'tele_caller');
-                    });
-                } elseif ($authUser->hasRole('manager')) {
-                    $allowedUserIds = $this->getAllowedUserIds($authUser);
-                    $query->whereHas('assignments', function ($q) use ($allowedUserIds) {
-                        $q->whereIn('user_id', $allowedUserIds);
-                    });
-                } elseif ($authUser->hasRole('sales-consultant')) {
-                    $query->whereHas('assignments', function ($q) use ($authUser) {
-                        $q->where('user_id', $authUser->id);
-                    });
-                } else {
-                    $query->whereRaw('1 = 0');
-                }
-            }
+        $query = Lead::with([
+            'leadType',
+            'leadSource',
+            'leadStatus',
+            'teleCallers',
+            'salesConsultants',
+            'company',
+        ]);
 
-            // Exclude leads marked as duplicate
-            $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
-            if ($duplicateStatusId) {
-                $query->where(function ($q) use ($duplicateStatusId) {
-                    $q->whereNull('lead_status_id')
-                      ->orWhere('lead_status_id', '!=', $duplicateStatusId);
+        // Role-based lead visibility
+        if (!$authUser->hasRole('superadmin')) {
+            if ($authUser->hasRole('tele-caller')) {
+                $query->whereHas('assignments', function ($q) use ($authUser) {
+                    $q->where('user_id', $authUser->id)->where('assignment_type', 'tele_caller');
                 });
-            }
-
-            // Apply filters
-            if ($request->filled('lead_type_id')) {
-                $query->where('lead_type_id', $request->lead_type_id);
-            }
-            if ($request->filled('lead_source_id')) {
-                $query->where('lead_source_id', $request->lead_source_id);
-            }
-            if ($request->filled('lead_status_id')) {
-                $query->where('lead_status_id', $request->lead_status_id);
-            }
-            if ($request->filled('search')) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
-                    $q->where('first_name', 'like', "%{$search}%")
-                      ->orWhere('last_name', 'like', "%{$search}%")
-                      ->orWhere('mobile_no', 'like', "%{$search}%")
-                      ->orWhere('city', 'like', "%{$search}%")
-                      ->orWhereHas('leadType', fn($r) => $r->where('name', 'like', "%{$search}%"))
-                      ->orWhereHas('leadSource', fn($r) => $r->where('campaign', 'like', "%{$search}%"))
-                      ->orWhereHas('company', fn($r) => $r->where('name', 'like', "%{$search}%"));
+            } elseif ($authUser->hasRole('manager')) {
+                $allowedUserIds = $this->getAllowedUserIds($authUser);
+                $query->whereHas('assignments', function ($q) use ($allowedUserIds) {
+                    $q->whereIn('user_id', $allowedUserIds);
                 });
+            } elseif ($authUser->hasRole('sales-consultant')) {
+                $query->whereHas('assignments', function ($q) use ($authUser) {
+                    $q->where('user_id', $authUser->id);
+                });
+            } else {
+                $query->whereRaw('1 = 0');
             }
-
-            $leads = $query->orderBy('created_at', 'desc')
-                           ->paginate(25)
-                           ->withPath(route('leads.index'));
-
-            return response()->json([
-                'success'    => true,
-                'html'       => view('lead.partials.table-rows', compact('leads'))->render(),
-                'pagination' => view('lead.partials.pagination', compact('leads'))->render(),
-            ]);
-        } catch (Exception $e) {
-            Log::error('Error fetching leads data: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'html'    => '<tr><td colspan="13" class="text-center text-danger">Unable to load leads. Please try again.</td></tr>',
-                'pagination' => '',
-            ], 500);
         }
+
+        // Exclude duplicate leads
+        $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
+        if ($duplicateStatusId) {
+            $query->where(function ($q) use ($duplicateStatusId) {
+                $q->whereNull('lead_status_id')->orWhere('lead_status_id', '!=', $duplicateStatusId);
+            });
+        }
+
+        // Filters
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('mobile_no', 'like', "%{$search}%")
+                  ->orWhere('city', 'like', "%{$search}%")
+                  ->orWhereHas('leadType', fn($r) => $r->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('leadSource', fn($r) => $r->where('campaign', 'like', "%{$search}%"))
+                  ->orWhereHas('company', fn($r) => $r->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        if ($request->filled('lead_type_id')) {
+            $query->where('lead_type_id', $request->lead_type_id);
+        }
+
+        if ($request->filled('lead_source_id')) {
+            $query->where('lead_source_id', $request->lead_source_id);
+        }
+
+        $leads = $query->orderByDesc('id')->paginate(25)->withPath(route('leads.index'));
+
+        return response()->json([
+            'success'    => true,
+            'html'       => view('lead.partials.table-rows', compact('leads'))->render(),
+            'pagination' => view('lead.partials.pagination', compact('leads'))->render(),
+        ]);
     }
 
     /**

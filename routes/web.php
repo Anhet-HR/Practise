@@ -776,7 +776,6 @@ Route::middleware(['auth'])->group(function () {
 
   // ========== LEAD MANAGEMENT ==========
   Route::prefix('leads')->name('leads.')->group(function () {
-    // AJAX route for data fetching (must come before index)
     Route::post('/data', [LeadController::class, 'getData'])->name('data')->middleware('permission:leads:view');
 
     // AJAX routes for cascading dropdowns (must come before {lead} parameter routes)
