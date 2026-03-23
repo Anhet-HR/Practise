@@ -125,6 +125,7 @@ class RolesPermissionSeeder extends Seeder
 
       // Employee
       'employee:view',
+      'employee-hierarchy:view',
       'employee:create',
       'employee:edit',
       'employee:delete',

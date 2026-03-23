@@ -737,6 +737,10 @@ Route::middleware(['auth'])->group(function () {
       ->name('create')
       ->middleware('permission:employee:create');
 
+    Route::get('/hierarchy', [EmployeeController::class, 'hierarchy'])
+      ->name('hierarchy')
+      ->middleware('permission:employee:view');
+
     Route::post('/', [EmployeeController::class, 'store'])
       ->name('store')
       ->middleware('permission:employee:create');

@@ -766,4 +766,49 @@ class EmployeeController extends Controller
         return response()->json($companies);
     }
 
+    public function hierarchy()
+    {
+        if (!Auth::user() || !Auth::user()->hasRole('superadmin')) {
+            abort(403, 'Employee hierarchy is available only for super admin.');
+        }
+
+        $employees = Employee::with(['designation', 'company'])
+            ->where('is_left', 'no')
+            ->orderBy('employee_name')
+            ->get();
+
+        $employeesById = $employees->keyBy('id');
+        $childrenByManager = [];
+
+        foreach ($employees as $employee) {
+            $managerIds = is_array($employee->reporting_to) ? $employee->reporting_to : [];
+            if (empty($managerIds)) {
+                continue;
+            }
+
+            foreach ($managerIds as $managerId) {
+                $managerId = (int) $managerId;
+                $childrenByManager[$managerId] = $childrenByManager[$managerId] ?? [];
+                $childrenByManager[$managerId][] = $employee->id;
+            }
+        }
+
+        $hasManagers = [];
+        foreach ($childrenByManager as $managerId => $childIds) {
+            foreach ($childIds as $childId) {
+                $hasManagers[(int) $childId] = true;
+            }
+        }
+
+        $rootIds = $employees
+            ->filter(function ($employee) use ($hasManagers) {
+                return empty($hasManagers[(int) $employee->id]);
+            })
+            ->pluck('id')
+            ->values()
+            ->toArray();
+
+        return view('employee.hierarchy', compact('rootIds', 'employeesById', 'childrenByManager'));
+    }
+
 }

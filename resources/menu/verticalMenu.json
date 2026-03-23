@@ -239,6 +239,11 @@
           "slug": "employee"
         },
         {
+          "url": "/employee/hierarchy",
+          "name": "Employee Hierarchy",
+          "slug": "employee-hierarchy"
+        },
+        {
           "url": "roles",
           "name": "Roles",
           "slug": "roles"
