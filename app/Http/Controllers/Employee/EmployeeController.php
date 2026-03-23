@@ -11,6 +11,7 @@ use App\Models\Segment;
 use App\Models\SubSegment;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,27 @@ use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
 {
+    private function getCurrentCompanyId(): ?int
+    {
+        $user = Auth::user();
+        if (!$user || $user->hasRole('superadmin')) {
+            return null;
+        }
+        return $user->employee?->company_id ? (int) $user->employee->company_id : null;
+    }
+
+    private function getScopedCompanies()
+    {
+        $companyId = $this->getCurrentCompanyId();
+        $query = Company::where('status', 'active');
+
+        if ($companyId !== null) {
+            $query->where('id', $companyId);
+        }
+
+        return $query->get();
+    }
+
     private function buildEmployeeQuery(Request $request)
     {
         $query = Employee::with([
@@ -40,6 +62,11 @@ class EmployeeController extends Controller
             $query->where('company_id', $request->company_id);
         }
 
+        $companyId = $this->getCurrentCompanyId();
+        if ($companyId !== null) {
+            $query->where('company_id', $companyId);
+        }
+
         if ($request->filled('segment_id')) {
             $query->whereJsonContains('segment_id', (int) $request->segment_id);
         }
@@ -57,7 +84,7 @@ class EmployeeController extends Controller
 
     public function index()
     {
-        $companies    = Company::where('status', 'active')->get();
+        $companies    = $this->getScopedCompanies();
         $segments     = Segment::where('status', 'active')->get();
         $designations = Designation::where('status', 'active')->get();
 
@@ -136,7 +163,7 @@ class EmployeeController extends Controller
         $designations = Designation::where('status', 'active')->get();
         $segments     = Segment::where('status', 'active')->get();
         $roles        = Role::where('id', '!=', 1)->get();
-        $companies    = Company::where('status', 'active')->get();
+        $companies    = $this->getScopedCompanies();
 
         return view(
             'employee.create',
@@ -192,6 +219,10 @@ class EmployeeController extends Controller
 
 
         $validated = $request->validate($rules);
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null && isset($validated['company_id']) && (int) $validated['company_id'] !== $currentCompanyId) {
+            return back()->withErrors(['company_id' => 'You can only select your own company.'])->withInput();
+        }
 
 
         $user = User::create([
@@ -403,7 +434,7 @@ class EmployeeController extends Controller
         $designations = Designation::where('status', 'active')->get();
         $segments     = Segment::where('status', 'active')->get();
         $roles        = Role::where('id', '!=', 1)->get();
-        $companies    = Company::where('status', 'active')->get();
+        $companies    = $this->getScopedCompanies();
 
         return view(
             'employee.edit',
@@ -458,6 +489,10 @@ class EmployeeController extends Controller
 
 
         $validated = $request->validate($rules);
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null && isset($validated['company_id']) && (int) $validated['company_id'] !== $currentCompanyId) {
+            return back()->withErrors(['company_id' => 'You can only select your own company.'])->withInput();
+        }
 
 
         $user->update([
@@ -672,6 +707,11 @@ class EmployeeController extends Controller
 
     public function byLocations($company_id)
     {
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null && (int) $company_id !== $currentCompanyId) {
+            return response()->json([]);
+        }
+
         return DealerLocation::where('company_id', $company_id)
             ->where('status', 'active')
             ->get();
@@ -683,6 +723,11 @@ class EmployeeController extends Controller
      */
     public function employeesByCompany($company, Request $request)
     {
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null && (int) $company !== $currentCompanyId) {
+            return response()->json([]);
+        }
+
         $query = Employee::with('designation', 'company')
             ->where('company_id', $company)
             ->where('is_left', 'no')
@@ -709,6 +754,10 @@ class EmployeeController extends Controller
     public function byMultipleCompanies(Request $request)
     {
         $companyIds = $request->company_ids ?? [];
+        $currentCompanyId = $this->getCurrentCompanyId();
+        if ($currentCompanyId !== null) {
+            $companyIds = array_values(array_filter((array) $companyIds, fn($id) => (int) $id === $currentCompanyId));
+        }
 
         $companies = Company::with('dealerLocations')
             ->whereIn('id', $companyIds)

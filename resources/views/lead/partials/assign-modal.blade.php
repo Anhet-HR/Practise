@@ -18,7 +18,7 @@
                     <label class="form-label">Company <span class="text-danger">*</span></label>
                     <select id="assignCompanyId" class="form-select" required>
                         <option value="">Select Company</option>
-                        @foreach($companies ?? [] as $company)
+                        @foreach(collect($companies ?? []) as $company)
                             <option value="{{ $company->id }}">{{ $company->name }}</option>
                         @endforeach
                     </select>
@@ -31,6 +31,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Tele-caller <span class="text-danger">*</span></label>
+                    <input type="text" id="assignTeleCallerName" class="form-control d-none" readonly>
                     <select id="assignTeleCallerId" class="form-select" required disabled>
                         <option value="">Select Tele-caller</option>
                     </select>

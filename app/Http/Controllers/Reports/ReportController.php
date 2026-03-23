@@ -21,6 +21,39 @@ use Exception;
 
 class ReportController extends Controller
 {
+    private function getCurrentCompanyId(): ?int
+    {
+        $authUser = Auth::user();
+        if (!$authUser || $authUser->hasRole('superadmin')) {
+            return null;
+        }
+        return $authUser->employee?->company_id ? (int) $authUser->employee->company_id : null;
+    }
+
+    private function getScopedCompanies()
+    {
+        $companyId = $this->getCurrentCompanyId();
+        $query = Company::active();
+        if ($companyId !== null) {
+            $query->where('id', $companyId);
+        }
+        return $query->get();
+    }
+
+    private function applyCompanyScope($query, Request $request, string $column = 'company_id')
+    {
+        $companyId = $this->getCurrentCompanyId();
+        if ($companyId !== null) {
+            $query->where($column, $companyId);
+            return $query;
+        }
+
+        if ($request->filled('company_id')) {
+            $query->where($column, $request->company_id);
+        }
+        return $query;
+    }
+
     /**
      * Apply role-based scoping to a Lead query (mirrors LeadController logic).
      */
@@ -102,8 +135,12 @@ class ReportController extends Controller
     public function leadSummary(Request $request)
     {
         try {
-            $companies   = Company::active()->get();
-            $locations   = DealerLocation::all();
+            $companies   = $this->getScopedCompanies();
+            $locations   = DealerLocation::query();
+            if (($companyId = $this->getCurrentCompanyId()) !== null) {
+                $locations->where('company_id', $companyId);
+            }
+            $locations = $locations->get();
             $leadTypes   = LeadType::all();
             $leadSources = LeadSource::all();
             $leadStatuses = LeadStatus::all();
@@ -111,9 +148,7 @@ class ReportController extends Controller
             $query = $this->scopeLeadQuery(Lead::query());
             $query = $this->applyDateFilter($query, $request);
 
-            if ($request->filled('company_id')) {
-                $query->where('company_id', $request->company_id);
-            }
+            $query = $this->applyCompanyScope($query, $request);
             if ($request->filled('location_id')) {
                 $query->where('location_id', $request->location_id);
             }
@@ -200,17 +235,19 @@ class ReportController extends Controller
     public function followUp(Request $request)
     {
         try {
-            $companies = Company::active()->get();
-            $users     = User::all();
+            $companies = $this->getScopedCompanies();
+            $users = User::query();
+            if (($companyId = $this->getCurrentCompanyId()) !== null) {
+                $users->whereHas('employee', fn($q) => $q->where('company_id', $companyId));
+            }
+            $users = $users->get();
 
             $period = $request->get('period', 'today');
 
             $query = $this->scopeLeadQuery(Lead::with(['assignedUser', 'leadStatus', 'vehicleModel', 'company']));
             $query->whereNotNull('next_follow_up');
 
-            if ($request->filled('company_id')) {
-                $query->where('company_id', $request->company_id);
-            }
+            $query = $this->applyCompanyScope($query, $request);
             if ($request->filled('assigned_to')) {
                 $query->where('assigned_to', $request->assigned_to);
             }
@@ -255,8 +292,12 @@ class ReportController extends Controller
     public function employeePerformance(Request $request)
     {
         try {
-            $companies = Company::active()->get();
-            $locations = DealerLocation::all();
+            $companies = $this->getScopedCompanies();
+            $locations = DealerLocation::query();
+            if (($companyId = $this->getCurrentCompanyId()) !== null) {
+                $locations->where('company_id', $companyId);
+            }
+            $locations = $locations->get();
 
             $dateFrom = $request->get('date_from', Carbon::now()->startOfMonth()->toDateString());
             $dateTo   = $request->get('date_to', Carbon::today()->toDateString());
@@ -275,9 +316,7 @@ class ReportController extends Controller
                 ->whereBetween('leads.created_at', [$dateFrom . ' 00:00:00', $dateTo . ' 23:59:59'])
                 ->groupBy('users.id', 'users.name', 'lead_assignments.assignment_type');
 
-            if ($request->filled('company_id')) {
-                $assignmentsQuery->where('leads.company_id', $request->company_id);
-            }
+            $assignmentsQuery = $this->applyCompanyScope($assignmentsQuery, $request, 'leads.company_id');
             if ($request->filled('location_id')) {
                 $assignmentsQuery->where('leads.location_id', $request->location_id);
             }
@@ -296,9 +335,7 @@ class ReportController extends Controller
                 ->whereBetween('lead_calls.created_at', [$dateFrom . ' 00:00:00', $dateTo . ' 23:59:59'])
                 ->groupBy('users.id', 'users.name');
 
-            if ($request->filled('company_id')) {
-                $callsQuery->where('leads.company_id', $request->company_id);
-            }
+            $callsQuery = $this->applyCompanyScope($callsQuery, $request, 'leads.company_id');
 
             $callsData = $callsQuery->get()->keyBy('user_id');
 
@@ -431,7 +468,7 @@ class ReportController extends Controller
     public function leadSource(Request $request)
     {
         try {
-            $companies   = Company::active()->get();
+            $companies   = $this->getScopedCompanies();
             $leadTypes   = LeadType::all();
             $leadSources = LeadSource::all();
             $leadStatuses = LeadStatus::all();
@@ -439,9 +476,7 @@ class ReportController extends Controller
             $query = $this->scopeLeadQuery(Lead::query());
             $query = $this->applyDateFilter($query, $request);
 
-            if ($request->filled('company_id')) {
-                $query->where('company_id', $request->company_id);
-            }
+            $query = $this->applyCompanyScope($query, $request);
             if ($request->filled('lead_type_id')) {
                 $query->where('lead_type_id', $request->lead_type_id);
             }
@@ -496,16 +531,18 @@ class ReportController extends Controller
     public function locationWise(Request $request)
     {
         try {
-            $companies    = Company::active()->get();
-            $locations    = DealerLocation::with('company')->get();
+            $companies    = $this->getScopedCompanies();
+            $locations    = DealerLocation::with('company');
+            if (($companyId = $this->getCurrentCompanyId()) !== null) {
+                $locations->where('company_id', $companyId);
+            }
+            $locations = $locations->get();
             $leadStatuses = LeadStatus::all();
 
             $query = $this->scopeLeadQuery(Lead::query());
             $query = $this->applyDateFilter($query, $request);
 
-            if ($request->filled('company_id')) {
-                $query->where('company_id', $request->company_id);
-            }
+            $query = $this->applyCompanyScope($query, $request);
 
             // Leads per location (bar)
             $byLocation = (clone $query)
@@ -559,16 +596,18 @@ class ReportController extends Controller
     public function likelyPurchase(Request $request)
     {
         try {
-            $companies = Company::active()->get();
-            $users     = User::all();
+            $companies = $this->getScopedCompanies();
+            $users = User::query();
+            if (($companyId = $this->getCurrentCompanyId()) !== null) {
+                $users->whereHas('employee', fn($q) => $q->where('company_id', $companyId));
+            }
+            $users = $users->get();
 
             $query = $this->scopeLeadQuery(Lead::query());
             $query = $this->applyDateFilter($query, $request);
             $query->whereNotNull('likely_purchase');
 
-            if ($request->filled('company_id')) {
-                $query->where('company_id', $request->company_id);
-            }
+            $query = $this->applyCompanyScope($query, $request);
             if ($request->filled('assigned_to')) {
                 $query->where('assigned_to', $request->assigned_to);
             }
