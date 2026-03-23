@@ -106,7 +106,7 @@ class LeadController extends Controller
                 });
             }
 
-            // Apply custom filters
+            // Apply filters
             if ($request->filled('lead_type_id')) {
                 $query->where('lead_type_id', $request->lead_type_id);
             }
@@ -116,17 +116,8 @@ class LeadController extends Controller
             if ($request->filled('lead_status_id')) {
                 $query->where('lead_status_id', $request->lead_status_id);
             }
-
-            // DataTables server-side parameters
-            $draw   = (int) $request->input('draw', 1);
-            $start  = (int) $request->input('start', 0);
-            $length = (int) $request->input('length', 25);
-
-            $totalRecords = (clone $query)->count();
-
-            // Apply DataTables global search after counting total (unfiltered) records
-            $search = $request->input('search.value', '');
-            if ($search !== '') {
+            if ($request->filled('search')) {
+                $search = $request->search;
                 $query->where(function ($q) use ($search) {
                     $q->where('first_name', 'like', "%{$search}%")
                       ->orWhere('last_name', 'like', "%{$search}%")
@@ -138,67 +129,21 @@ class LeadController extends Controller
                 });
             }
 
-            $filteredRecords = (clone $query)->count();
-
             $leads = $query->orderBy('created_at', 'desc')
-                           ->skip($start)
-                           ->take($length)
-                           ->get();
-
-            $rows = $leads->map(function ($lead) {
-                $typeName   = strtolower($lead->leadType->name ?? '');
-                $badgeClass = match($typeName) {
-                    'hot'  => 'badge bg-label-danger',
-                    'warm' => 'badge bg-label-warning',
-                    'cold' => 'badge bg-label-info',
-                    default => 'badge bg-label-secondary',
-                };
-                $typeHtml = $lead->leadType
-                    ? "<span class=\"{$badgeClass}\">{$lead->leadType->name}</span>"
-                    : '-';
-
-                $statusHtml = match($lead->status) {
-                    'closed' => '<span class="badge bg-label-danger">Closed</span>',
-                    'active' => '<span class="badge bg-success">Active</span>',
-                    default  => '<span class="badge bg-warning text-dark">Draft</span>',
-                };
-
-                $teleCaller      = $lead->primaryTeleCaller();
-                $salesConsultant = $lead->primarySalesConsultant();
-
-                $actionHtml = view('lead.partials.table-row-actions', compact('lead'))->render();
-
-                return [
-                    $lead->id,
-                    $typeHtml,
-                    e($lead->leadSource->campaign ?? '-'),
-                    $lead->created_at->format('d/m/Y'),
-                    e($lead->first_name . ' ' . $lead->last_name),
-                    e($lead->mobile_no ?? '-'),
-                    e($lead->company?->name ?? '-'),
-                    e($lead->city ?? '-'),
-                    $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-',
-                    $teleCaller ? e($teleCaller->name) : '<span class="text-muted">Unassigned</span>',
-                    $salesConsultant ? e($salesConsultant->name) : '<span class="text-muted">Not set</span>',
-                    $statusHtml,
-                    $actionHtml,
-                ];
-            });
+                           ->paginate(25)
+                           ->withPath(route('leads.index'));
 
             return response()->json([
-                'draw'            => $draw,
-                'recordsTotal'    => $totalRecords,
-                'recordsFiltered' => $filteredRecords,
-                'data'            => $rows,
+                'success'    => true,
+                'html'       => view('lead.partials.table-rows', compact('leads'))->render(),
+                'pagination' => view('lead.partials.pagination', compact('leads'))->render(),
             ]);
         } catch (Exception $e) {
             Log::error('Error fetching leads data: ' . $e->getMessage());
             return response()->json([
-                'draw'            => (int) $request->input('draw', 1),
-                'recordsTotal'    => 0,
-                'recordsFiltered' => 0,
-                'data'            => [],
-                'error'           => 'Unable to load leads data. Please try again.',
+                'success' => false,
+                'html'    => '<tr><td colspan="13" class="text-center text-danger">Unable to load leads. Please try again.</td></tr>',
+                'pagination' => '',
             ], 500);
         }
     }
