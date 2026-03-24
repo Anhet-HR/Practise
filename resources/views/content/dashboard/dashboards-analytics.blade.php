@@ -156,6 +156,7 @@
   </div>
 </div>
 
+@if($showTodayFollowUps ?? true)
 {{-- Row 5: Today's Follow-ups --}}
 <div class="row mt-6">
   <div class="col-12">
@@ -209,5 +210,6 @@
     </div>
   </div>
 </div>
+@endif
 
 @endsection

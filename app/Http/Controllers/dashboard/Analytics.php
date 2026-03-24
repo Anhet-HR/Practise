@@ -102,18 +102,20 @@ class Analytics extends Controller
             'data'   => $modelGroups->pluck('count')->values()->toArray(),
         ];
 
-        // Dashboard follow-up list
-        $todayFollowUpsQuery = (clone $scopedLeads)->with([
-            'leadStatus',
-            'company',
-            'location',
-        ])->whereDate('next_follow_up', today());
-
-        $todayFollowUps = $todayFollowUpsQuery
-            ->orderBy('next_follow_up')
-            ->orderByDesc('id')
-            ->limit(10)
-            ->get();
+        // Dashboard follow-up list (hidden for sales consultants)
+        $showTodayFollowUps = $user && ! $user->hasRole('sales-consultant');
+        $todayFollowUps = collect();
+        if ($showTodayFollowUps) {
+            $todayFollowUps = (clone $scopedLeads)->with([
+                'leadStatus',
+                'company',
+                'location',
+            ])->whereDate('next_follow_up', today())
+                ->orderBy('next_follow_up')
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get();
+        }
 
         return view('content.dashboard.dashboards-analytics', compact(
             'totalLeads',
@@ -125,7 +127,8 @@ class Analytics extends Controller
             'leadsBySource',
             'leadsBySegment',
             'topVehicleModels',
-            'todayFollowUps'
+            'todayFollowUps',
+            'showTodayFollowUps'
         ));
     }
 
