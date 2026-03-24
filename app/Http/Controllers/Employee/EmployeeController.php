@@ -11,6 +11,7 @@ use App\Models\Segment;
 use App\Models\SubSegment;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -82,6 +83,64 @@ class EmployeeController extends Controller
         return $query;
     }
 
+    /**
+     * Resolve multi-segment JSON (segment_id[]) into a comma-separated label string per employee.
+     */
+    private function hydrateSegmentLabels(LengthAwarePaginator $paginator): void
+    {
+        $items = $paginator->getCollection();
+        $segmentIds = $items->flatMap(function (Employee $e) {
+            return array_map('intval', (array) ($e->segment_id ?? []));
+        })->unique()->values()->all();
+
+        if ($segmentIds === []) {
+            foreach ($items as $employee) {
+                $employee->setAttribute('segment_labels', '-');
+            }
+
+            return;
+        }
+
+        $namesById = Segment::whereIn('id', $segmentIds)->pluck('name', 'id');
+
+        foreach ($items as $employee) {
+            $labels = collect($employee->segment_id ?? [])
+                ->map(fn ($id) => $namesById[(int) $id] ?? null)
+                ->filter()
+                ->values();
+            $employee->setAttribute('segment_labels', $labels->isEmpty() ? '-' : $labels->implode(', '));
+        }
+    }
+
+    /**
+     * Resolve reporting_to JSON (employee IDs) into a comma-separated name string per row (list UI).
+     */
+    private function hydrateReportsToLabels(LengthAwarePaginator $paginator): void
+    {
+        $items = $paginator->getCollection();
+        $reportIds = $items->flatMap(function (Employee $e) {
+            return array_map('intval', (array) ($e->reporting_to ?? []));
+        })->unique()->values()->all();
+
+        if ($reportIds === []) {
+            foreach ($items as $employee) {
+                $employee->setAttribute('reports_to_labels', '-');
+            }
+
+            return;
+        }
+
+        $namesById = Employee::whereIn('id', $reportIds)->pluck('employee_name', 'id');
+
+        foreach ($items as $employee) {
+            $labels = collect($employee->reporting_to ?? [])
+                ->map(fn ($id) => $namesById[(int) $id] ?? null)
+                ->filter()
+                ->values();
+            $employee->setAttribute('reports_to_labels', $labels->isEmpty() ? '-' : $labels->implode(', '));
+        }
+    }
+
     public function index()
     {
         $companies    = $this->getScopedCompanies();
@@ -99,6 +158,8 @@ class EmployeeController extends Controller
         $query = $this->buildEmployeeQuery($request);
 
         $employees = $query->orderBy('employee_name')->paginate(25)->withPath(route('employee.index'));
+        $this->hydrateSegmentLabels($employees);
+        $this->hydrateReportsToLabels($employees);
 
         return response()->json([
             'success'   => true,
@@ -107,50 +168,167 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Prefix cell so Excel opens Emp Code / MILE ID as text (avoids number formatting).
+     */
+    private function csvExcelTextCell(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        return "\t" . $value;
+    }
+
     public function export(Request $request)
     {
         $employees = $this->buildEmployeeQuery($request)
+            ->with(['designation', 'company'])
             ->orderBy('employee_name')
             ->get();
 
+        $allSegmentIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->segment_id ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $segmentNamesById = $allSegmentIds === []
+            ? collect()
+            : Segment::whereIn('id', $allSegmentIds)->pluck('name', 'id');
+
+        $allDeptIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->department_id ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $deptNamesById = $allDeptIds === []
+            ? collect()
+            : Department::whereIn('id', $allDeptIds)->pluck('department_name', 'id');
+
+        $allSubsegIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->subsegment_id ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $subsegNamesById = $allSubsegIds === []
+            ? collect()
+            : SubSegment::whereIn('id', $allSubsegIds)->pluck('subsegment_name', 'id');
+
+        $allLocIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->dealer_location_id ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $locNamesById = $allLocIds === []
+            ? collect()
+            : DealerLocation::whereIn('id', $allLocIds)->pluck('name', 'id');
+
+        $allReportIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->reporting_to ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $reportNamesById = $allReportIds === []
+            ? collect()
+            : Employee::whereIn('id', $allReportIds)->pluck('employee_name', 'id');
+
+        $computedReportMax = $employees->isEmpty()
+            ? 0
+            : (int) $employees->map(fn (Employee $e) => count((array) ($e->reporting_to ?? [])))->max();
+        // Match sample sheet: at least 3 “Reporting to” columns; expand if any row has more managers.
+        $maxReportSlots = max(3, $computedReportMax);
+
         $headers = [
-            'Content-Type'        => 'text/csv',
+            'Content-Type'        => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="employees_' . now()->format('Ymd_His') . '.csv"',
         ];
 
-        return response()->stream(function () use ($employees) {
+        return response()->stream(function () use (
+            $employees,
+            $segmentNamesById,
+            $deptNamesById,
+            $subsegNamesById,
+            $locNamesById,
+            $reportNamesById,
+            $maxReportSlots
+        ) {
             $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
 
-            fputcsv($output, [
+            $headerRow = [
                 'Emp Code',
                 'MILE ID',
+                'Company',
+                'Location',
+                'Department',
+                'Segment',
+                'Sub Segment',
                 'Employee Name',
+                'Designation',
                 'Date of Joining',
                 'Mobile Number',
                 'Email',
-                'Designation',
-                'Company',
-                'Segment',
                 'Status',
-            ]);
+                'Left Date',
+                'Is User?',
+            ];
+            for ($i = 1; $i <= $maxReportSlots; $i++) {
+                $headerRow[] = 'Reporting to ' . $i;
+            }
+            fputcsv($output, $headerRow);
 
             foreach ($employees as $employee) {
-                $segmentNames = Segment::whereIn('id', (array) ($employee->segment_id ?? []))
-                    ->pluck('name')
+                $deptLine = collect($employee->department_id ?? [])
+                    ->map(fn ($id) => $deptNamesById[(int) $id] ?? null)
+                    ->filter()
                     ->implode(', ');
 
-                fputcsv($output, [
-                    $employee->emp_code,
-                    $employee->mile_id,
+                $segmentLine = collect($employee->segment_id ?? [])
+                    ->map(fn ($id) => $segmentNamesById[(int) $id] ?? null)
+                    ->filter()
+                    ->implode(', ');
+
+                $subsegLine = collect($employee->subsegment_id ?? [])
+                    ->map(fn ($id) => $subsegNamesById[(int) $id] ?? null)
+                    ->filter()
+                    ->implode(', ');
+
+                $locLine = collect($employee->dealer_location_id ?? [])
+                    ->map(fn ($id) => $locNamesById[(int) $id] ?? null)
+                    ->filter()
+                    ->implode(', ');
+
+                $isUserLabel = match (strtolower((string) ($employee->is_user ?? ''))) {
+                    'yes' => 'Yes',
+                    'no'  => 'No',
+                    default => '',
+                };
+
+                $row = [
+                    $this->csvExcelTextCell($employee->emp_code),
+                    $this->csvExcelTextCell($employee->mile_id),
+                    optional($employee->company)->name ?? '',
+                    $locLine,
+                    $deptLine,
+                    $segmentLine,
+                    $subsegLine,
                     $employee->employee_name,
-                    optional($employee->date_of_joining)->format('Y-m-d'),
-                    $employee->mobile_number,
+                    optional($employee->designation)->designation_name ?? '',
+                    $employee->date_of_joining ? $employee->date_of_joining->format('d-m-Y') : '',
+                    $this->csvExcelTextCell((string) $employee->mobile_number),
                     $employee->email,
-                    optional($employee->designation)->designation_name,
-                    optional($employee->company)->name,
-                    $segmentNames,
-                    $employee->employee_status,
-                ]);
+                    $employee->employee_status ?? '',
+                    $employee->left_date ? $employee->left_date->format('d-m-Y') : '',
+                    $isUserLabel,
+                ];
+
+                $orderedReportIds = array_values(array_map('intval', (array) ($employee->reporting_to ?? [])));
+                for ($j = 0; $j < $maxReportSlots; $j++) {
+                    $rid = $orderedReportIds[$j] ?? null;
+                    $row[] = $rid !== null ? (string) ($reportNamesById[$rid] ?? '') : '';
+                }
+
+                fputcsv($output, $row);
             }
 
             fclose($output);

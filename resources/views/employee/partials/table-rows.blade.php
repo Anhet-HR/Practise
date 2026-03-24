@@ -7,7 +7,8 @@
         <td>{{ $employee->mobile_number }}</td>
         <td>{{ $employee->designation->designation_name ?? '-' }}</td>
         <td>{{ $employee->company->name ?? '-' }}</td>
-        <td>{{ $employee->segment->name ?? '-' }}</td>
+        <td>{{ $employee->segment_labels ?? '-' }}</td>
+        <td>{{ $employee->reports_to_labels ?? '-' }}</td>
         <td>
             <span class="badge bg-{{ $employee->employee_status === 'active' ? 'success' : 'secondary' }}">
                 {{ ucfirst($employee->employee_status ?? 'active') }}
@@ -39,6 +40,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="10" class="text-center text-muted">No employees found</td>
+        <td colspan="11" class="text-center text-muted">No employees found</td>
     </tr>
 @endforelse

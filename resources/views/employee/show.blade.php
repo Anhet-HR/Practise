@@ -68,6 +68,10 @@
             font-weight: 600;
             transition: all 0.2s ease;
         }
+        #reportPersonsCollapse .list-group-item {
+            border-left: none;
+            border-right: none;
+        }
     </style>
 @endsection
 
@@ -145,6 +149,43 @@
                         <div class="info-item">
                             <div class="info-label">Reporting Status</div>
                             <div class="info-value">{{ optional($employee->user)->reporting_status ? 'Yes' : 'No' }}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Report To Person</div>
+                            <div class="info-value">{{ !empty($reportingTo) ? collect($reportingTo)->first() : '-' }}</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Report Persons</div>
+                            <div class="info-value d-flex flex-wrap align-items-center gap-2">
+                                <span>{{ !empty($reportingTo) ? count($reportingTo) . ' selected' : 'None' }}</span>
+                                <button type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#reportPersonsCollapse"
+                                    aria-expanded="false"
+                                    aria-controls="reportPersonsCollapse">
+                                    <i class="bx bx-list-ul me-1"></i>Report persons list
+                                </button>
+                                @can('employee:edit')
+                                    <a href="{{ route('employee.edit', $employee) }}#reporting-section" class="btn btn-sm btn-primary">
+                                        <i class="bx bx-user-plus me-1"></i>Add report person
+                                    </a>
+                                @endcan
+                            </div>
+                        </div>
+                        <div class="collapse mb-3" id="reportPersonsCollapse">
+                            @if(!empty($reportingTo))
+                                <div class="list-group list-group-flush rounded border">
+                                    @foreach($reportingTo as $reportEmployeeId => $reportEmployeeName)
+                                        <a href="{{ route('employee.show', $reportEmployeeId) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                                            <span>{{ $reportEmployeeName }}</span>
+                                            <i class="bx bx-chevron-right text-muted"></i>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @else
+                                <p class="text-muted small mb-0">No report persons yet. Use Add report person to assign managers.</p>
+                            @endif
                         </div>
                         <div class="info-item">
                             <div class="info-label">Is System User</div>

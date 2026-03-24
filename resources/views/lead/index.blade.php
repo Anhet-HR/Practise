@@ -281,16 +281,14 @@ function initializePage() {
         window.assignLeadPreload = (leadTeleCallerId || leadSalesConsultantId)
             ? { teleCallerId: leadTeleCallerId, salesConsultantId: leadSalesConsultantId }
             : null;
+        window.assignLeadPendingLocationId = leadLocationId || '';
 
         if (leadCompanyId) {
-            $('#assignCompanyId').val(leadCompanyId).trigger('change');
-            if (leadLocationId) {
-                setTimeout(function () {
-                    $('#assignLocationId').val(leadLocationId).trigger('change');
-                }, 400);
-            }
+            $('#assignCompanyId').val(leadCompanyId);
+            loadAssignLocations(leadCompanyId);
         } else if (!isSuperAdmin && currentUserCompanyId) {
-            $('#assignCompanyId').val(currentUserCompanyId).trigger('change');
+            $('#assignCompanyId').val(currentUserCompanyId);
+            loadAssignLocations(currentUserCompanyId);
         } else {
             $('#assignCompanyId').val('');
             $('#assignModalNoCompany').removeClass('d-none');
@@ -310,27 +308,37 @@ function initializePage() {
         new bootstrap.Modal(document.getElementById('assignLeadModal')).show();
     });
 
-    // Company → Location cascade
-    $(document).on('change', '#assignCompanyId', function () {
+    function loadAssignLocations(companyId) {
         $('#assignModalNoCompany, #assignModalError').addClass('d-none');
-        var companyId = $(this).val();
         $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', !companyId);
         $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', true);
         $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', true);
         $('#assignSubmitBtn').prop('disabled', true);
+        window.assignLeadPendingLocationId = window.assignLeadPendingLocationId || '';
         if (companyId) {
             $('#assignLocationId').html('<option value="">Loading...</option>');
-            $.get('/leads/ajax/locations/' + companyId, function (data) {
+            $.get('{{ url("leads/ajax/locations") }}/' + companyId, function (data) {
                 $('#assignLocationId').html('<option value="">Select Location</option>').prop('disabled', false);
                 data.forEach(function (loc) {
                     $('#assignLocationId').append(
                         '<option value="' + loc.id + '">' + loc.name + (loc.state ? ', ' + loc.state : '') + '</option>'
                     );
                 });
+
+                if (window.assignLeadPendingLocationId) {
+                    $('#assignLocationId').val(String(window.assignLeadPendingLocationId)).trigger('change');
+                    window.assignLeadPendingLocationId = '';
+                }
             }).fail(function () {
                 $('#assignLocationId').html('<option value="">Error loading locations</option>');
+                $('#assignModalError').text('Unable to load locations for selected company.').removeClass('d-none');
             });
         }
+    }
+
+    // Company → Location cascade
+    $(document).on('change', '#assignCompanyId', function () {
+        loadAssignLocations($(this).val());
     });
 
     // Location → Tele-caller & Sales Consultant cascade
@@ -341,7 +349,7 @@ function initializePage() {
         $('#assignSubmitBtn').prop('disabled', true);
         if (locationId) {
             $('#assignTeleCallerId, #assignSalesConsultantId').html('<option value="">Loading...</option>');
-            $.get('/leads/ajax/assignable-users/' + locationId, function (data) {
+            $.get('{{ url("leads/ajax/assignable-users") }}/' + locationId, function (data) {
                 $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', !isSuperAdmin && isTeleCaller);
                 (data.tele_callers || []).forEach(function (c) {
                     $('#assignTeleCallerId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
@@ -398,7 +406,7 @@ function initializePage() {
         $('#assignModalError').addClass('d-none');
 
         $.ajax({
-            url: '/leads/' + leadId + '/assign',
+            url: '{{ url("leads") }}/' + leadId + '/assign',
             type: 'POST',
             data: {
                 _token:              $('meta[name="csrf-token"]').attr('content'),

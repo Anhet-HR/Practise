@@ -777,7 +777,7 @@ class LeadController extends Controller
                 ], 422);
             }
 
-            // Validate sales consultant employee/location and reporting (non-superadmin)
+            // Validate sales consultant employee (non-superadmin)
             $assignedEmployee = Employee::where('user_id', $validated['sales_consultant_id'])->first();
             if (!$assignedEmployee) {
                 return response()->json([
@@ -791,27 +791,12 @@ class LeadController extends Controller
                     'message' => 'Selected sales consultant has left and cannot be assigned.',
                 ], 422);
             }
-            $empLocations = is_array($assignedEmployee->dealer_location_id) ? $assignedEmployee->dealer_location_id : [];
-            if (!in_array((int)$validated['location_id'], array_map('intval', $empLocations))) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Selected sales consultant is not assigned to this location.',
-                ], 422);
-            }
 
-            $currentEmployeeId = $user->employee?->id;
-            if ($currentEmployeeId === null) {
+            // Tele-callers can assign to any sales consultant inside their own company.
+            if ($currentCompanyId && (int) $assignedEmployee->company_id !== (int) $currentCompanyId) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'You cannot assign leads (no employee record).',
-                ], 403);
-            }
-            $reportingTo = is_array($assignedEmployee->reporting_to) ? $assignedEmployee->reporting_to : [];
-            $reportingToIds = array_map('intval', $reportingTo);
-            if (!in_array((int)$currentEmployeeId, $reportingToIds)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'You can only assign leads to your direct reports.',
+                    'message' => 'You can only assign sales consultants within your own company.',
                 ], 403);
             }
 
@@ -1054,8 +1039,8 @@ class LeadController extends Controller
                 }
             }
 
-            // Base employees at this location
-            $query = Employee::whereJsonContains('dealer_location_id', (int)$locationId)
+            // Base employee pool (role-specific scoping applied below)
+            $query = Employee::query()
                 ->where('is_user', 'yes')
                 ->where('employee_status', 'active')
                 ->where('is_left', 'no')
@@ -1063,15 +1048,31 @@ class LeadController extends Controller
 
             if (!$authUser->hasRole('superadmin')) {
                 $currentEmployeeId = $authUser->employee?->id;
-                if ($currentEmployeeId !== null) {
+                $currentCompanyId = $authUser->employee?->company_id;
+                if (!$currentCompanyId) {
+                    return response()->json([
+                        'tele_callers'      => [],
+                        'sales_consultants' => [],
+                    ]);
+                }
+
+                if ($authUser->hasRole('tele-caller')) {
+                    // Tele-caller: any assignable users in own company (no location/reporting restriction)
+                    $query->where('company_id', $currentCompanyId);
+                } elseif ($currentEmployeeId !== null) {
+                    // Other non-superadmin users: keep existing direct-report + location restrictions
+                    $query->whereJsonContains('dealer_location_id', (int)$locationId);
                     $query->whereJsonContains('reporting_to', (int)$currentEmployeeId);
-                    $query->where('company_id', $authUser->employee?->company_id);
+                    $query->where('company_id', $currentCompanyId);
                 } else {
                     return response()->json([
                         'tele_callers'      => [],
                         'sales_consultants' => [],
                     ]);
                 }
+            } else {
+                // Superadmin: keep location-based options
+                $query->whereJsonContains('dealer_location_id', (int)$locationId);
             }
 
             $employees = $query->get()->filter(fn($e) => $e->user);
@@ -1142,8 +1143,8 @@ class LeadController extends Controller
             return collect();
         }
 
-        // dealer_location_id and reporting_to are stored as JSON arrays of integers e.g. [1, 6]
-        $query = Employee::whereJsonContains('dealer_location_id', (int)$locationId)
+        // Base employee pool (role-specific scoping applied below)
+        $query = Employee::query()
             ->where('is_user', 'yes')
             ->where('employee_status', 'active')
             ->where('is_left', 'no');
@@ -1155,12 +1156,20 @@ class LeadController extends Controller
             }
 
             $currentEmployeeId = $authUser->employee?->id;
-            if ($currentEmployeeId !== null) {
+            if ($authUser->hasRole('tele-caller')) {
+                // Tele-caller: any sales consultant in own company
+                $query->where('company_id', $currentCompanyId);
+            } elseif ($currentEmployeeId !== null) {
+                // Other non-superadmin users: keep existing direct-report + location restrictions
+                $query->whereJsonContains('dealer_location_id', (int)$locationId);
                 $query->whereJsonContains('reporting_to', (int)$currentEmployeeId);
                 $query->where('company_id', $currentCompanyId);
             } else {
                 return collect(); // No employee record: non-superadmin sees no consultants
             }
+        } else {
+            // Superadmin: keep location-based options
+            $query->whereJsonContains('dealer_location_id', (int)$locationId);
         }
 
         return $query->with('user')
