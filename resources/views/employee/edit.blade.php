@@ -401,7 +401,7 @@
                         </div>
                     </div>
 
-                    <div class="border rounded-3 mb-3">
+                    <div class="border rounded-3 mb-3" id="reporting-section">
                         <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <span class="fw-semibold text-capitalize">Reporting To</span>
                             <div class="d-flex align-items-center gap-2" id="reporting-search-wrap" style="display:none !important;">

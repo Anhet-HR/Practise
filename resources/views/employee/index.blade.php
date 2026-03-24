@@ -97,13 +97,14 @@
                     <th>Designation</th>
                     <th>Company</th>
                     <th>Segment</th>
+                    <th>Reports To</th>
                     <th>Status</th>
                     <th width="120">Actions</th>
                 </tr>
             </thead>
             <tbody id="employeesTableBody">
                 <tr>
-                    <td colspan="10" class="text-center">
+                    <td colspan="11" class="text-center">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
@@ -148,7 +149,7 @@ function initializePage() {
 
         $('#employeesTableBody').html(`
             <tr>
-                <td colspan="10" class="text-center">
+                <td colspan="11" class="text-center">
                     <div class="spinner-border text-primary" role="status">
                         <span class="visually-hidden">Loading...</span>
                     </div>
@@ -174,7 +175,7 @@ function initializePage() {
             error: function(xhr) {
                 $('#employeesTableBody').html(`
                     <tr>
-                        <td colspan="10" class="text-center text-danger">
+                        <td colspan="11" class="text-center text-danger">
                             Error loading data. Please try again.
                         </td>
                     </tr>

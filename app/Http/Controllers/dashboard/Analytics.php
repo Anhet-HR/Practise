@@ -5,9 +5,8 @@ namespace App\Http\Controllers\dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Lead;
 use App\Models\LeadStatus;
-use App\Models\LeadSource;
-use App\Models\Segment;
-use App\Models\VehicleModel;
+use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -17,14 +16,15 @@ class Analytics extends Controller
     {
         $currentYear = now()->year;
         $user = Auth::user();
+        $scopedLeads = $this->getScopedLeadsQuery($user);
 
         // KPI Cards
-        $totalLeads = Lead::count();
-        $newToday = Lead::whereDate('created_at', today())->count();
+        $totalLeads = (clone $scopedLeads)->count();
+        $newToday = (clone $scopedLeads)->whereDate('created_at', today())->count();
 
         $bookedStatus = LeadStatus::where('name', 'like', '%book%')->first();
         $bookedLeads = $bookedStatus
-            ? Lead::where('lead_status_id', $bookedStatus->id)->count()
+            ? (clone $scopedLeads)->where('lead_status_id', $bookedStatus->id)->count()
             : 0;
 
         $conversionRate = $totalLeads > 0
@@ -32,7 +32,8 @@ class Analytics extends Controller
             : 0;
 
         // Leads by Month (current year)
-        $monthlyRaw = Lead::selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+        $monthlyRaw = (clone $scopedLeads)
+            ->selectRaw('MONTH(created_at) as month, COUNT(*) as count')
             ->whereYear('created_at', $currentYear)
             ->groupBy('month')
             ->orderBy('month')
@@ -46,7 +47,8 @@ class Analytics extends Controller
         ];
 
         // Leads by Status
-        $statusGroups = Lead::select('lead_status_id', DB::raw('COUNT(*) as count'))
+        $statusGroups = (clone $scopedLeads)
+            ->select('lead_status_id', DB::raw('COUNT(*) as count'))
             ->with('leadStatus')
             ->whereNotNull('lead_status_id')
             ->groupBy('lead_status_id')
@@ -58,7 +60,8 @@ class Analytics extends Controller
         ];
 
         // Leads by Source
-        $sourceGroups = Lead::select('lead_source_id', DB::raw('COUNT(*) as count'))
+        $sourceGroups = (clone $scopedLeads)
+            ->select('lead_source_id', DB::raw('COUNT(*) as count'))
             ->with('leadSource')
             ->whereNotNull('lead_source_id')
             ->groupBy('lead_source_id')
@@ -72,7 +75,8 @@ class Analytics extends Controller
         ];
 
         // Leads by Segment
-        $segmentGroups = Lead::select('segment_id', DB::raw('COUNT(*) as count'))
+        $segmentGroups = (clone $scopedLeads)
+            ->select('segment_id', DB::raw('COUNT(*) as count'))
             ->with('segment')
             ->whereNotNull('segment_id')
             ->groupBy('segment_id')
@@ -84,7 +88,8 @@ class Analytics extends Controller
         ];
 
         // Top Vehicle Models
-        $modelGroups = Lead::select('vehicle_model_id', DB::raw('COUNT(*) as count'))
+        $modelGroups = (clone $scopedLeads)
+            ->select('vehicle_model_id', DB::raw('COUNT(*) as count'))
             ->with('vehicleModel')
             ->whereNotNull('vehicle_model_id')
             ->groupBy('vehicle_model_id')
@@ -98,20 +103,11 @@ class Analytics extends Controller
         ];
 
         // Dashboard follow-up list
-        $todayFollowUpsQuery = Lead::with([
+        $todayFollowUpsQuery = (clone $scopedLeads)->with([
             'leadStatus',
             'company',
             'location',
         ])->whereDate('next_follow_up', today());
-
-        if ($user && $user->hasRole('tele-caller')) {
-            // Tele-caller: show only leads assigned to current user today (assignment date = today)
-            $todayFollowUpsQuery->whereHas('assignments', function ($q) use ($user) {
-                $q->where('assignment_type', 'tele_caller')
-                    ->where('user_id', $user->id)
-                    ->whereDate('created_at', today());
-            });
-        }
 
         $todayFollowUps = $todayFollowUpsQuery
             ->orderBy('next_follow_up')
@@ -131,5 +127,61 @@ class Analytics extends Controller
             'topVehicleModels',
             'todayFollowUps'
         ));
+    }
+
+    private function getScopedLeadsQuery(?User $user)
+    {
+        $query = Lead::query();
+
+        if (!$user) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->hasRole('superadmin')) {
+            return $query;
+        }
+
+        if ($user->hasRole('tele-caller')) {
+            return $query->whereHas('assignments', function ($q) use ($user) {
+                $q->where('user_id', $user->id)
+                    ->where('assignment_type', 'tele_caller');
+            });
+        }
+
+        if ($user->hasRole('manager')) {
+            $allowedUserIds = $this->getAllowedUserIds($user);
+
+            return $query->whereHas('assignments', function ($q) use ($allowedUserIds) {
+                $q->whereIn('user_id', $allowedUserIds);
+            });
+        }
+
+        if ($user->hasRole('sales-consultant')) {
+            return $query->whereHas('assignments', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            });
+        }
+
+        return $query->whereRaw('1 = 0');
+    }
+
+    private function getAllowedUserIds(User $user): array
+    {
+        $allowedUserIds = [$user->id];
+        $currentEmployeeId = $user->employee?->id;
+
+        if ($currentEmployeeId !== null) {
+            $directReportUserIds = Employee::whereJsonContains('reporting_to', (int) $currentEmployeeId)
+                ->where('is_user', 'yes')
+                ->pluck('user_id')
+                ->filter()
+                ->unique()
+                ->values()
+                ->toArray();
+
+            $allowedUserIds = array_merge($allowedUserIds, $directReportUserIds);
+        }
+
+        return $allowedUserIds;
     }
 }

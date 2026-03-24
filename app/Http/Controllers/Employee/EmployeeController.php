@@ -11,6 +11,7 @@ use App\Models\Segment;
 use App\Models\SubSegment;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -82,6 +83,64 @@ class EmployeeController extends Controller
         return $query;
     }
 
+    /**
+     * Resolve multi-segment JSON (segment_id[]) into a comma-separated label string per employee.
+     */
+    private function hydrateSegmentLabels(LengthAwarePaginator $paginator): void
+    {
+        $items = $paginator->getCollection();
+        $segmentIds = $items->flatMap(function (Employee $e) {
+            return array_map('intval', (array) ($e->segment_id ?? []));
+        })->unique()->values()->all();
+
+        if ($segmentIds === []) {
+            foreach ($items as $employee) {
+                $employee->setAttribute('segment_labels', '-');
+            }
+
+            return;
+        }
+
+        $namesById = Segment::whereIn('id', $segmentIds)->pluck('name', 'id');
+
+        foreach ($items as $employee) {
+            $labels = collect($employee->segment_id ?? [])
+                ->map(fn ($id) => $namesById[(int) $id] ?? null)
+                ->filter()
+                ->values();
+            $employee->setAttribute('segment_labels', $labels->isEmpty() ? '-' : $labels->implode(', '));
+        }
+    }
+
+    /**
+     * Resolve reporting_to JSON (employee IDs) into a comma-separated name string per row (list UI).
+     */
+    private function hydrateReportsToLabels(LengthAwarePaginator $paginator): void
+    {
+        $items = $paginator->getCollection();
+        $reportIds = $items->flatMap(function (Employee $e) {
+            return array_map('intval', (array) ($e->reporting_to ?? []));
+        })->unique()->values()->all();
+
+        if ($reportIds === []) {
+            foreach ($items as $employee) {
+                $employee->setAttribute('reports_to_labels', '-');
+            }
+
+            return;
+        }
+
+        $namesById = Employee::whereIn('id', $reportIds)->pluck('employee_name', 'id');
+
+        foreach ($items as $employee) {
+            $labels = collect($employee->reporting_to ?? [])
+                ->map(fn ($id) => $namesById[(int) $id] ?? null)
+                ->filter()
+                ->values();
+            $employee->setAttribute('reports_to_labels', $labels->isEmpty() ? '-' : $labels->implode(', '));
+        }
+    }
+
     public function index()
     {
         $companies    = $this->getScopedCompanies();
@@ -99,6 +158,8 @@ class EmployeeController extends Controller
         $query = $this->buildEmployeeQuery($request);
 
         $employees = $query->orderBy('employee_name')->paginate(25)->withPath(route('employee.index'));
+        $this->hydrateSegmentLabels($employees);
+        $this->hydrateReportsToLabels($employees);
 
         return response()->json([
             'success'   => true,
@@ -110,18 +171,41 @@ class EmployeeController extends Controller
     public function export(Request $request)
     {
         $employees = $this->buildEmployeeQuery($request)
+            ->with(['designation', 'company'])
             ->orderBy('employee_name')
             ->get();
+
+        $allSegmentIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->segment_id ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $segmentNamesById = $allSegmentIds === []
+            ? collect()
+            : Segment::whereIn('id', $allSegmentIds)->pluck('name', 'id');
+
+        $allReportIds = $employees
+            ->flatMap(fn (Employee $e) => array_map('intval', (array) ($e->reporting_to ?? [])))
+            ->unique()
+            ->values()
+            ->all();
+        $reportNamesById = $allReportIds === []
+            ? collect()
+            : Employee::whereIn('id', $allReportIds)->pluck('employee_name', 'id');
+
+        $maxReportSlots = $employees->isEmpty()
+            ? 0
+            : (int) $employees->map(fn (Employee $e) => count((array) ($e->reporting_to ?? [])))->max();
 
         $headers = [
             'Content-Type'        => 'text/csv',
             'Content-Disposition' => 'attachment; filename="employees_' . now()->format('Ymd_His') . '.csv"',
         ];
 
-        return response()->stream(function () use ($employees) {
+        return response()->stream(function () use ($employees, $segmentNamesById, $reportNamesById, $maxReportSlots) {
             $output = fopen('php://output', 'w');
 
-            fputcsv($output, [
+            $headerRow = [
                 'Emp Code',
                 'MILE ID',
                 'Employee Name',
@@ -132,14 +216,19 @@ class EmployeeController extends Controller
                 'Company',
                 'Segment',
                 'Status',
-            ]);
+            ];
+            for ($i = 1; $i <= $maxReportSlots; $i++) {
+                $headerRow[] = 'Report Person ' . $i;
+            }
+            fputcsv($output, $headerRow);
 
             foreach ($employees as $employee) {
-                $segmentNames = Segment::whereIn('id', (array) ($employee->segment_id ?? []))
-                    ->pluck('name')
+                $segmentNames = collect($employee->segment_id ?? [])
+                    ->map(fn ($id) => $segmentNamesById[(int) $id] ?? null)
+                    ->filter()
                     ->implode(', ');
 
-                fputcsv($output, [
+                $row = [
                     $employee->emp_code,
                     $employee->mile_id,
                     $employee->employee_name,
@@ -150,7 +239,15 @@ class EmployeeController extends Controller
                     optional($employee->company)->name,
                     $segmentNames,
                     $employee->employee_status,
-                ]);
+                ];
+
+                $orderedReportIds = array_values(array_map('intval', (array) ($employee->reporting_to ?? [])));
+                for ($j = 0; $j < $maxReportSlots; $j++) {
+                    $rid = $orderedReportIds[$j] ?? null;
+                    $row[] = $rid !== null ? (string) ($reportNamesById[$rid] ?? '') : '';
+                }
+
+                fputcsv($output, $row);
             }
 
             fclose($output);
