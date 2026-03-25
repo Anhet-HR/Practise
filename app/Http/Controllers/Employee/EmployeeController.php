@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
@@ -27,6 +28,48 @@ class EmployeeController extends Controller
             return null;
         }
         return $user->employee?->company_id ? (int) $user->employee->company_id : null;
+    }
+
+    /**
+     * Rules for up to three optional report-to slots (employee IDs).
+     */
+    private function reportToPersonFieldRules(): array
+    {
+        return [
+            'report_to_person_1' => 'nullable|exists:employees,id',
+            'report_to_person_2' => 'nullable|exists:employees,id',
+            'report_to_person_3' => 'nullable|exists:employees,id',
+        ];
+    }
+
+    /**
+     * Ordered list of distinct employee IDs from report_to_person_* (max 3).
+     *
+     * @throws ValidationException
+     */
+    private function normalizedReportingToFromPersonFields(Request $request): array
+    {
+        $slots = [
+            $request->input('report_to_person_1'),
+            $request->input('report_to_person_2'),
+            $request->input('report_to_person_3'),
+        ];
+
+        $ids = [];
+        foreach ($slots as $v) {
+            if ($v === null || $v === '') {
+                continue;
+            }
+            $id = (int) $v;
+            if (in_array($id, $ids, true)) {
+                throw ValidationException::withMessages([
+                    'report_to_person_1' => ['Each report-to person must be different.'],
+                ]);
+            }
+            $ids[] = $id;
+        }
+
+        return $ids;
     }
 
     private function getScopedCompanies()
@@ -389,10 +432,7 @@ class EmployeeController extends Controller
 
                 'subsegment_id'        => 'required|array',
                 'subsegment_id.*'      => 'exists:sub_segments,id',
-
-                'reporting_to'         => 'nullable|array',
-                'reporting_to.*'       => 'exists:employees,id',
-            ]);
+            ], $this->reportToPersonFieldRules());
         }
 
 
@@ -402,6 +442,9 @@ class EmployeeController extends Controller
             return back()->withErrors(['company_id' => 'You can only select your own company.'])->withInput();
         }
 
+        $reportingTo = ($request->reporting_status == 0)
+            ? $this->normalizedReportingToFromPersonFields($request)
+            : null;
 
         $user = User::create([
             'emp_code'           => $validated['emp_code'],
@@ -422,7 +465,7 @@ class EmployeeController extends Controller
             'department_id'      => $validated['department_id'] ?? null,
             'dealer_location_id' => $validated['dealer_location_id'] ?? null,
             'subsegment_id'      => $validated['subsegment_id'] ?? null,
-            'reporting_to'       => $validated['reporting_to'] ?? null,
+            'reporting_to'       => $reportingTo,
 
             'is_user'            => $request->is_user === 'yes' ? 'yes' : 'no',
 
@@ -492,9 +535,7 @@ class EmployeeController extends Controller
                 'dealer_location_id.*' => 'exists:dealer_locations,id',
                 'subsegment_id'        => 'required|array',
                 'subsegment_id.*'      => 'exists:sub_segments,id',
-                'reporting_to'         => 'nullable|array',
-                'reporting_to.*'       => 'exists:employees,id',
-            ]);
+            ], $this->reportToPersonFieldRules());
         }
 
         // If employee is a user, role and password are required
@@ -505,7 +546,9 @@ class EmployeeController extends Controller
 
         $validated = $request->validate($rules);
 
-        DB::transaction(function () use ($validated, $request) {
+        $reportingTo = $reportingStatus ? [] : $this->normalizedReportingToFromPersonFields($request);
+
+        DB::transaction(function () use ($validated, $request, $reportingTo) {
             // Create Employee (primary record)
             $employee = Employee::create([
                 'emp_code'           => $validated['emp_code'],
@@ -521,7 +564,7 @@ class EmployeeController extends Controller
                 'department_id'      => $validated['department_id'] ?? [],
                 'dealer_location_id' => $validated['dealer_location_id'] ?? [],
                 'subsegment_id'      => $validated['subsegment_id'] ?? [],
-                'reporting_to'       => $validated['reporting_to'] ?? [],
+                'reporting_to'       => $reportingTo,
                 'is_user'            => $request->is_user === 'yes' ? 'yes' : 'no',
                 'is_left'            => 'no',
                 'left_date'          => null,
@@ -571,13 +614,24 @@ class EmployeeController extends Controller
         $departmentIds   = $employee->department_id ?? [];
         $locationIds     = $employee->dealer_location_id ?? [];
         $subsegmentIds   = $employee->subsegment_id ?? [];
-        $reportingToIds  = $employee->reporting_to ?? [];
+        $reportingToIds = array_values(array_map('intval', (array) ($employee->reporting_to ?? [])));
 
         $segments        = Segment::whereIn('id', $segmentIds)->pluck('name')->toArray();
         $departments     = Department::whereIn('id', $departmentIds)->pluck('department_name')->toArray();
         $dealerLocations = DealerLocation::whereIn('id', $locationIds)->pluck('name')->toArray();
         $subsegments     = SubSegment::whereIn('id', $subsegmentIds)->pluck('subsegment_name')->toArray();
-        $reportingTo     = Employee::whereIn('id', $reportingToIds)->pluck('employee_name', 'id')->toArray();
+
+        $reportNamesById = $reportingToIds === []
+            ? collect()
+            : Employee::whereIn('id', $reportingToIds)->pluck('employee_name', 'id');
+        $reportingToOrdered = [];
+        foreach ($reportingToIds as $rid) {
+            $name = $reportNamesById[$rid] ?? null;
+            if ($name !== null) {
+                $reportingToOrdered[] = ['id' => $rid, 'name' => $name];
+            }
+        }
+        $reportingToNamesOnly = array_column($reportingToOrdered, 'name');
 
         return view('employee.show', compact(
             'employee',
@@ -585,7 +639,8 @@ class EmployeeController extends Controller
             'departments',
             'dealerLocations',
             'subsegments',
-            'reportingTo'
+            'reportingToOrdered',
+            'reportingToNamesOnly'
         ));
     }
 
@@ -659,10 +714,7 @@ class EmployeeController extends Controller
 
                 'subsegment_id'        => 'required|array',
                 'subsegment_id.*'      => 'exists:sub_segments,id',
-
-                'reporting_to'         => 'nullable|array',
-                'reporting_to.*'       => 'exists:employees,id',
-            ]);
+            ], $this->reportToPersonFieldRules());
         }
 
 
@@ -672,6 +724,9 @@ class EmployeeController extends Controller
             return back()->withErrors(['company_id' => 'You can only select your own company.'])->withInput();
         }
 
+        $reportingTo = ($request->reporting_status == 0)
+            ? $this->normalizedReportingToFromPersonFields($request)
+            : null;
 
         $user->update([
             'emp_code'           => $validated['emp_code'],
@@ -692,7 +747,7 @@ class EmployeeController extends Controller
             'department_id'      => $validated['department_id'] ?? null,
             'dealer_location_id' => $validated['dealer_location_id'] ?? null,
             'subsegment_id'      => $validated['subsegment_id'] ?? null,
-            'reporting_to'       => $validated['reporting_to'] ?? null,
+            'reporting_to'       => $reportingTo,
 
             'is_user'            => $request->is_user === 'yes' ? 'yes' : 'no',
 
@@ -776,9 +831,7 @@ class EmployeeController extends Controller
                 'dealer_location_id.*' => 'exists:dealer_locations,id',
                 'subsegment_id'        => 'required|array',
                 'subsegment_id.*'      => 'exists:sub_segments,id',
-                'reporting_to'         => 'nullable|array',
-                'reporting_to.*'       => 'exists:employees,id',
-            ]);
+            ], $this->reportToPersonFieldRules());
         }
 
         if ($request->is_user === 'yes') {
@@ -791,7 +844,9 @@ class EmployeeController extends Controller
 
         $validated = $request->validate($rules);
 
-        DB::transaction(function () use ($validated, $request, $employee, $user) {
+        $reportingTo = $reportingStatus ? [] : $this->normalizedReportingToFromPersonFields($request);
+
+        DB::transaction(function () use ($validated, $request, $employee, $user, $reportingTo) {
             $isUserFlag = $request->is_user === 'yes' ? 'yes' : 'no';
             $isLeftFlag = $request->is_left ?? $employee->is_left;
 
@@ -810,7 +865,7 @@ class EmployeeController extends Controller
                 'department_id'      => $validated['department_id'] ?? [],
                 'dealer_location_id' => $validated['dealer_location_id'] ?? [],
                 'subsegment_id'      => $validated['subsegment_id'] ?? [],
-                'reporting_to'       => $validated['reporting_to'] ?? [],
+                'reporting_to'       => $reportingTo,
                 'is_user'            => $isUserFlag,
                 'is_left'            => $isLeftFlag,
                 'left_date'          => $isLeftFlag === 'yes'
@@ -925,6 +980,21 @@ class EmployeeController extends Controller
         }
 
         $employees = $query->orderBy('employee_name')->get();
+
+        if ($request->filled('include_report_employee_ids')) {
+            $extraIds = array_values(array_unique(array_filter(array_map(
+                'intval',
+                explode(',', (string) $request->input('include_report_employee_ids'))
+            ))));
+            $haveIds = $employees->pluck('id')->all();
+            $missing = array_values(array_diff($extraIds, $haveIds));
+            if ($missing !== []) {
+                $extras = Employee::with('designation', 'company')
+                    ->whereIn('id', $missing)
+                    ->get();
+                $employees = $employees->concat($extras)->unique('id')->sortBy('employee_name')->values();
+            }
+        }
 
         return response()->json($employees);
     }

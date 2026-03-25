@@ -151,41 +151,26 @@
                             <div class="info-value">{{ optional($employee->user)->reporting_status ? 'Yes' : 'No' }}</div>
                         </div>
                         <div class="info-item">
-                            <div class="info-label">Report To Person</div>
-                            <div class="info-value">{{ !empty($reportingTo) ? collect($reportingTo)->first() : '-' }}</div>
-                        </div>
-                        <div class="info-item">
-                            <div class="info-label">Report Persons</div>
-                            <div class="info-value d-flex flex-wrap align-items-center gap-2">
-                                <span>{{ !empty($reportingTo) ? count($reportingTo) . ' selected' : 'None' }}</span>
-                                <button type="button"
-                                    class="btn btn-sm btn-outline-primary"
-                                    data-bs-toggle="collapse"
-                                    data-bs-target="#reportPersonsCollapse"
-                                    aria-expanded="false"
-                                    aria-controls="reportPersonsCollapse">
-                                    <i class="bx bx-list-ul me-1"></i>Report persons list
-                                </button>
+                            <div class="info-label">Report To (up to 3)</div>
+                            <div class="info-value">
+                                @if(empty($reportingToOrdered))
+                                    <span>—</span>
+                                @else
+                                    <ul class="list-unstyled mb-0">
+                                        @foreach($reportingToOrdered as $index => $row)
+                                            <li class="mb-1">
+                                                Report person {{ $index + 1 }}:
+                                                <a href="{{ route('employee.show', $row['id']) }}">{{ $row['name'] }}</a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                                 @can('employee:edit')
-                                    <a href="{{ route('employee.edit', $employee) }}#reporting-section" class="btn btn-sm btn-primary">
-                                        <i class="bx bx-user-plus me-1"></i>Add report person
+                                    <a href="{{ route('employee.edit', $employee) }}#reporting-section" class="btn btn-sm btn-outline-primary mt-2">
+                                        <i class="bx bx-edit-alt me-1"></i>Edit report-to
                                     </a>
                                 @endcan
                             </div>
-                        </div>
-                        <div class="collapse mb-3" id="reportPersonsCollapse">
-                            @if(!empty($reportingTo))
-                                <div class="list-group list-group-flush rounded border">
-                                    @foreach($reportingTo as $reportEmployeeId => $reportEmployeeName)
-                                        <a href="{{ route('employee.show', $reportEmployeeId) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                                            <span>{{ $reportEmployeeName }}</span>
-                                            <i class="bx bx-chevron-right text-muted"></i>
-                                        </a>
-                                    @endforeach
-                                </div>
-                            @else
-                                <p class="text-muted small mb-0">No report persons yet. Use Add report person to assign managers.</p>
-                            @endif
                         </div>
                         <div class="info-item">
                             <div class="info-label">Is System User</div>
@@ -251,7 +236,7 @@
             </div>
         </div>
 
-        @if(optional($employee->user)->reporting_status === 0 || $employee->company_id || !empty($departments) || !empty($dealerLocations) || !empty($subsegments) || !empty($reportingTo))
+        @if(optional($employee->user)->reporting_status === 0 || $employee->company_id || !empty($departments) || !empty($dealerLocations) || !empty($subsegments) || !empty($reportingToOrdered))
         <div class="row g-4">
             <div class="col-12">
                 <div class="detail-card">
@@ -297,10 +282,10 @@
                             </div>
                         @endif
 
-                        @if(!empty($reportingTo))
+                        @if(!empty($reportingToNamesOnly))
                             <div class="info-item">
                                 <div class="info-label">Reporting To</div>
-                                <div class="info-value">{{ implode(', ', $reportingTo) }}</div>
+                                <div class="info-value">{{ implode(', ', $reportingToNamesOnly) }}</div>
                             </div>
                         @endif
                     </div>

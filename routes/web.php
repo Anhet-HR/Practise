@@ -806,6 +806,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/duplicates/{user}', [DuplicateLeadController::class, 'show'])->name('duplicates.show')->middleware('permission:leads:duplicates:view');
 
     Route::get('/import/template', [LeadController::class, 'downloadImportTemplate'])->name('import.template')->middleware('permission:leads:create');
+    Route::get('/import/logs', [LeadController::class, 'importLogs'])->name('import.logs')->middleware('permission:leads:create');
     Route::post('/import', [LeadController::class, 'import'])->name('import')->middleware('permission:leads:create');
 
     Route::get('/user-data/template', [LeadController::class, 'downloadUserDataTemplate'])->name('user-data.template')->middleware('permission:leads:create');

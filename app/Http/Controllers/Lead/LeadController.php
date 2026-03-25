@@ -26,6 +26,7 @@ use App\Models\City;
 use App\Models\User;
 use App\Models\Employee;
 use App\Models\StatusSource;
+use App\Models\CustomLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -1404,6 +1405,24 @@ class LeadController extends Controller
         return response()->stream($callback, 200, $headers);
     }
 
+    public function importLogs(Request $request)
+    {
+        $query = CustomLog::query()
+            ->where('context', 'lead_import')
+            ->orderByDesc('created_at');
+
+        if ($request->filled('batch')) {
+            $query->where('data->batch_id', $request->string('batch')->toString());
+        }
+
+        $logs = $query->paginate(50)->withQueryString();
+
+        return view('lead.import-logs', [
+            'logs' => $logs,
+            'batchFilter' => $request->string('batch')->toString(),
+        ]);
+    }
+
     public function import(Request $request)
     {
         $request->validate([
@@ -1424,10 +1443,18 @@ class LeadController extends Controller
 
         $batchId = uniqid('lead_import_', true);
 
-        \App\Jobs\ProcessLeadImport::dispatch($storedPath, $batchId, Auth::id());
+        \App\Jobs\ProcessLeadImport::dispatch($storedPath, $batchId, Auth::id())
+            ->onConnection(config('queue.lead_import_connection'));
+
+        $sync = config('queue.lead_import_connection') === 'sync';
+
+        $success = $sync
+            ? 'Import completed. New leads appear below. Use Import logs to see skipped rows, validation errors, and template issues.'
+            : 'Import queued. Leads will be processed when the queue worker runs. Use Import logs to review results after processing.';
 
         return redirect()->route('leads.index')
-            ->with('success', 'Import started. Leads will be processed in the background.');
+            ->with('success', $success)
+            ->with('import_batch_id', $batchId);
     }
 
     public function downloadUserDataTemplate()

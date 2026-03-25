@@ -10,6 +10,13 @@
 @if(session('success'))
     <div class="alert alert-success alert-dismissible" role="alert">
         {{ session('success') }}
+        @can('leads:create')
+            @if(session('import_batch_id'))
+                <div class="mt-2">
+                    <a href="{{ route('leads.import.logs', ['batch' => session('import_batch_id')]) }}" class="alert-link">View detailed log for this import</a>
+                </div>
+            @endif
+        @endcan
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 @endif
@@ -21,6 +28,9 @@
         <div class="d-flex gap-2 align-items-center">
             <a href="{{ route('leads.import.template') }}" class="btn btn-outline-secondary btn-sm">
                 <i class="bx bx-download me-1"></i> Sample CSV
+            </a>
+            <a href="{{ route('leads.import.logs') }}" class="btn btn-outline-info btn-sm" title="Skipped rows, validation errors, and summary per import">
+                <i class="bx bx-list-ul me-1"></i> Import logs
             </a>
             <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#leadImportForm" aria-expanded="false" aria-controls="leadImportForm">
                 <i class="bx bx-upload me-1"></i> Bulk Import
