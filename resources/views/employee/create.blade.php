@@ -343,23 +343,45 @@
                     </div>
 
                     <div class="border rounded-3 mb-3">
-                        <div class="bg-light p-3 rounded-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="bg-light p-3 rounded-top">
                             <span class="fw-semibold text-capitalize">Reporting To</span>
-                            <div class="d-flex align-items-center gap-2" id="reporting-search-wrap" style="display:none !important;">
-                                <input type="text"
-                                    class="form-control form-control-sm"
-                                    id="reporting-search"
-                                    placeholder="Search by name, emp code, or email..."
-                                    style="min-width: 220px;">
-                            </div>
+                            <p class="text-muted small mb-0 mt-1">Up to three managers. Each person can only be selected in one slot. All slots are optional.</p>
                         </div>
 
                         <div class="px-3 py-3" id="reporting-placeholder">
-                            <p class="text-muted mb-0 small">Select a company above to load and search report-to persons.</p>
+                            <p class="text-muted mb-0 small">Select a company above to load report-to persons.</p>
                         </div>
 
-                        <div class="row px-3 py-3" id="user-group" style="display:none;">
-                            {{-- AJAX: employees by company + search --}}
+                        <div class="px-3 pb-3" id="reporting-selects-wrap" style="display:none;">
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="report_to_person_1" class="form-label">Report Person 1</label>
+                                    <select class="form-select" name="report_to_person_1" id="report_to_person_1">
+                                        <option value="">— Optional —</option>
+                                    </select>
+                                    @error('report_to_person_1')
+                                        <div class="text-danger small">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="report_to_person_2" class="form-label">Report Person 2</label>
+                                    <select class="form-select" name="report_to_person_2" id="report_to_person_2">
+                                        <option value="">— Optional —</option>
+                                    </select>
+                                    @error('report_to_person_2')
+                                        <div class="text-danger small">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="report_to_person_3" class="form-label">Report Person 3</label>
+                                    <select class="form-select" name="report_to_person_3" id="report_to_person_3">
+                                        <option value="">— Optional —</option>
+                                    </select>
+                                    @error('report_to_person_3')
+                                        <div class="text-danger small">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -456,10 +478,63 @@
 })();
 
 function initializeEmployeeCreatePage() {
+    @php
+        $rtLegacy = old('reporting_to', []);
+        $rpt1 = old('report_to_person_1', $rtLegacy[0] ?? '');
+        $rpt2 = old('report_to_person_2', $rtLegacy[1] ?? '');
+        $rpt3 = old('report_to_person_3', $rtLegacy[2] ?? '');
+        $includeReportIds = collect([$rpt1, $rpt2, $rpt3])->filter()->implode(',');
+    @endphp
+
     let byCompanyUrl = "{{ route('employee.byLocations', ':companyId') }}";
     let employeesByCompanyUrl = "{{ route('employee.employeesByCompany', ['company' => ':companyId']) }}";
     let selectedLocations = @json(old('dealer_location_id', []));
-    let selectedReportingTo = @json(old('reporting_to', []));
+    const pageInitialReportSlots = [@json((string) $rpt1), @json((string) $rpt2), @json((string) $rpt3)];
+    const includeReportEmployeeIds = @json($includeReportIds);
+
+    let reportingEmployeesList = [];
+    let reportingSelectsHydrated = false;
+    let usePageInitialReportSlots = true;
+
+    function escapeReportLabel(text) {
+        const div = document.createElement('div');
+        div.textContent = text == null ? '' : String(text);
+        return div.innerHTML;
+    }
+
+    function syncReportToDropdowns() {
+        const current = [];
+        for (let i = 0; i < 3; i++) {
+            const $el = $(`#report_to_person_${i + 1}`);
+            let v = $el.val() || '';
+            if (usePageInitialReportSlots && !reportingSelectsHydrated && pageInitialReportSlots[i]) {
+                v = String(pageInitialReportSlots[i]);
+            }
+            current.push(v);
+        }
+        reportingSelectsHydrated = true;
+        for (let i = 0; i < 3; i++) {
+            const taken = current.filter((val, j) => j !== i && val);
+            let opts = '<option value="">— Optional —</option>';
+            reportingEmployeesList.forEach(function (m) {
+                const idStr = String(m.id);
+                if (taken.includes(idStr) && idStr !== current[i]) {
+                    return;
+                }
+                const desig = (m.designation && m.designation.designation_name) ? m.designation.designation_name : '';
+                const label = desig ? `${m.employee_name} (${desig})` : (m.employee_name || '');
+                const sel = idStr === current[i] ? ' selected' : '';
+                opts += `<option value="${idStr}"${sel}>${escapeReportLabel(label)}</option>`;
+            });
+            $(`#report_to_person_${i + 1}`).html(opts);
+        }
+    }
+
+    function resetReportingSelectPlaceholders() {
+        for (let i = 1; i <= 3; i++) {
+            $(`#report_to_person_${i}`).html('<option value="">— Optional —</option>');
+        }
+    }
 
     function loadLocations(companyId, companyName) {
 
@@ -521,8 +596,16 @@ function initializeEmployeeCreatePage() {
         let companyId   = $(this).val();
         let companyName = $('#company_id option:selected').text();
 
+        usePageInitialReportSlots = false;
+        reportingSelectsHydrated = false;
+        resetReportingSelectPlaceholders();
+
         loadLocations(companyId, companyName);
         loadReportingEmployees(companyId);
+    });
+
+    $(document).on('change', '#report_to_person_1, #report_to_person_2, #report_to_person_3', function () {
+        syncReportToDropdowns();
     });
 
     // Load locations on validation error (old company_id)
@@ -534,70 +617,41 @@ function initializeEmployeeCreatePage() {
         loadReportingEmployees({{ old('company_id') }});
     @endif
 
-    // Load Reporting To employees by company (with optional search)
-    let reportingSearchTimeout;
-    function loadReportingEmployees(companyId, search) {
+    function loadReportingEmployees(companyId) {
         if (!companyId) {
-            $('#reporting-placeholder').show().html('<p class="text-muted mb-0 small">Select a company above to load and search report-to persons.</p>');
-            $('#user-group').hide().html('');
-            $('#reporting-search-wrap').hide();
+            $('#reporting-placeholder').show().html('<p class="text-muted mb-0 small">Select a company above to load report-to persons.</p>');
+            $('#reporting-selects-wrap').hide();
+            reportingEmployeesList = [];
+            reportingSelectsHydrated = false;
+            resetReportingSelectPlaceholders();
             return;
         }
 
         let url = employeesByCompanyUrl.replace(':companyId', companyId);
-        if (search) {
-            url += '?search=' + encodeURIComponent(search);
+        if (includeReportEmployeeIds) {
+            url += (url.indexOf('?') >= 0 ? '&' : '?') + 'include_report_employee_ids=' + encodeURIComponent(includeReportEmployeeIds);
         }
 
         $('#reporting-placeholder').show().html('<p class="text-muted mb-0 small"><span class="spinner-border spinner-border-sm" role="status"></span> Loading...</p>');
-        $('#user-group').hide();
+        $('#reporting-selects-wrap').hide();
 
         $.ajax({
             url: url,
             type: 'GET',
             success: function (data) {
-                let html = '';
-                if (data.length === 0) {
-                    html = '<p class="text-muted mb-0 small col-12">No employees found in this company.</p>';
-                } else {
-                    data.forEach(function (manager) {
-                        let checked = selectedReportingTo.map(String).includes(manager.id.toString()) ? 'checked' : '';
-                        html += `
-                            <div class="col-md-3 col-sm-6 mb-2 reporting-employee-row" data-name="${(manager.employee_name || '').toLowerCase()}" data-email="${(manager.email || '').toLowerCase()}" data-empcode="${(manager.emp_code || '').toLowerCase()}">
-                                <div class="form-check">
-                                    <input type="checkbox" class="form-check-input user-checkbox" id="user_${manager.id}" name="reporting_to[]" value="${manager.id}" ${checked}>
-                                    <label class="form-check-label text-muted" for="user_${manager.id}">
-                                        ${manager.employee_name}
-                                        <small class="text-secondary">(${manager.designation ? (manager.designation.designation_name || '') : ''})</small>
-                                    </label>
-                                </div>
-                            </div>
-                        `;
-                    });
+                reportingEmployeesList = data || [];
+                if (reportingEmployeesList.length === 0) {
+                    $('#reporting-placeholder').show().html('<p class="text-muted mb-0 small">No employees found in this company.</p>');
+                    $('#reporting-selects-wrap').hide();
+                    return;
                 }
-                $('#user-group').html(html).show();
+                reportingSelectsHydrated = false;
+                $('#reporting-selects-wrap').show();
                 $('#reporting-placeholder').hide();
-                $('#reporting-search-wrap').show();
-                filterReportingBySearch();
+                syncReportToDropdowns();
             }
         });
     }
-
-    function filterReportingBySearch() {
-        let term = ($('#reporting-search').val() || '').toLowerCase().trim();
-        $('#user-group .reporting-employee-row').each(function () {
-            let $row = $(this);
-            let match = !term || $row.data('name').indexOf(term) >= 0 || $row.data('email').indexOf(term) >= 0 || $row.data('empcode').indexOf(term) >= 0;
-            $row.toggle(match);
-        });
-    }
-
-    $('#reporting-search').on('input', function () {
-        clearTimeout(reportingSearchTimeout);
-        reportingSearchTimeout = setTimeout(function () {
-            filterReportingBySearch();
-        }, 150);
-    });
 
     let bySegmentUrl = "{{ route('employee.bySegment', ':segmentId') }}";
     let selectedSubsegments = @json(old('subsegment_id', []));
