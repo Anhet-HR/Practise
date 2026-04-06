@@ -10,11 +10,14 @@
             </div>
             <div class="modal-body">
                 <div id="assignModalError" class="alert alert-danger d-none" role="alert"></div>
+                <div id="assignModalModeHint" class="alert alert-info d-none" role="alert"></div>
                 <div id="assignModalNoCompany" class="alert alert-warning d-none" role="alert">
                     <i class='bx bx-info-circle me-2'></i>This lead has no company selected. Please select a company below to continue.
                 </div>
                 <input type="hidden" id="assignLeadId" value="">
-                <div class="mb-3">
+                <input type="hidden" id="assignLeadIds" value="">
+                <input type="hidden" id="assignActionMode" value="single">
+                <div class="mb-3" id="assignCompanyWrap">
                     <label class="form-label">Company <span class="text-danger">*</span></label>
                     <select id="assignCompanyId" class="form-select" required>
                         <option value="">Select Company</option>
@@ -23,13 +26,13 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" id="assignLocationWrap">
                     <label class="form-label">Location <span class="text-danger">*</span></label>
                     <select id="assignLocationId" class="form-select" required disabled>
                         <option value="">Select Location first</option>
                     </select>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" id="assignTeleCallerWrap">
                     <label class="form-label">Tele-caller <span class="text-danger">*</span></label>
                     <input type="text" id="assignTeleCallerName" class="form-control d-none" readonly>
                     <select id="assignTeleCallerId" class="form-select" required disabled>
@@ -39,7 +42,7 @@
                         Every lead must have at least one tele-caller.
                     </small>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" id="assignSalesConsultantWrap">
                     <label class="form-label">Sales Consultant</label>
                     <select id="assignSalesConsultantId" class="form-select" disabled>
                         <option value="">Select Sales Consultant (optional)</option>
