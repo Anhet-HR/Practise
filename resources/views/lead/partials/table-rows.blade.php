@@ -1,5 +1,19 @@
 @forelse($leads as $lead)
+@php
+    $tc = $lead->teleCallers->first();
+    $sc = $lead->salesConsultants->first();
+@endphp
 <tr>
+    @can('leads:assign')
+    <td>
+        <input
+            type="checkbox"
+            class="form-check-input bulk-lead-checkbox"
+            value="{{ $lead->id }}"
+            data-has-tele-caller="{{ $tc ? 1 : 0 }}"
+        >
+    </td>
+    @endcan
     <td>{{ $lead->id }}</td>
     <td>
         @if($lead->leadType)
@@ -24,11 +38,9 @@
     <td>{{ $lead->city ?? '-' }}</td>
     <td>{{ $lead->next_follow_up ? \Carbon\Carbon::parse($lead->next_follow_up)->format('d/m/Y') : '-' }}</td>
     <td>
-        @php $tc = $lead->teleCallers->first(); @endphp
         {{ $tc ? $tc->name : 'Unassigned' }}
     </td>
     <td>
-        @php $sc = $lead->salesConsultants->first(); @endphp
         {{ $sc ? $sc->name : 'Not set' }}
     </td>
     <td>
@@ -44,6 +56,6 @@
 </tr>
 @empty
 <tr>
-    <td colspan="13" class="text-center text-muted">No leads found</td>
+    <td colspan="@can('leads:assign')14 @else 13 @endcan" class="text-center text-muted">No leads found</td>
 </tr>
 @endforelse

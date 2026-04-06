@@ -799,6 +799,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/ajax/locations/{company}', [LeadController::class, 'getLocationsByCompany'])->name('ajax.locations')->middleware('permission:leads:view');
     Route::get('/ajax/sales-consultants/{location}', [LeadController::class, 'getSalesConsultants'])->name('ajax.sales-consultants')->middleware('permission:leads:view');
     Route::get('/ajax/assignable-users/{location}', [LeadController::class, 'getAssignableUsers'])->name('ajax.assignable-users')->middleware('permission:leads:view');
+    Route::get('/ajax/tele-callers', [LeadController::class, 'getActiveTeleCallers'])->name('ajax.tele-callers')->middleware('permission:leads:assign');
     Route::get('/ajax/districts/{state}', [LeadController::class, 'getDistricts'])->name('ajax.districts')->middleware('permission:leads:view');
     Route::get('/ajax/cities/{district}', [LeadController::class, 'getCities'])->name('ajax.cities')->middleware('permission:leads:view');
 
@@ -820,6 +821,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/{lead}', [LeadController::class, 'update'])->name('update')->middleware('permission:leads:edit');
     Route::delete('/{lead}', [LeadController::class, 'destroy'])->name('destroy')->middleware('permission:leads:delete');
     Route::post('/{lead}/assign', [LeadController::class, 'assign'])->name('assign')->middleware('permission:leads:assign');
+    Route::post('/bulk-assign', [LeadController::class, 'bulkAssign'])->name('bulk-assign')->middleware('permission:leads:assign');
 
     // Attachments
     Route::post('/{lead}/attachments', [LeadAttachmentController::class, 'store'])->name('attachments.store')->middleware('permission:leads:attachments:create');

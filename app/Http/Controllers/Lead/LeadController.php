@@ -852,6 +852,181 @@ class LeadController extends Controller
         }
     }
 
+    /**
+     * Bulk assign/reassign tele-caller for selected leads.
+     * Mixed selection (assigned + unassigned) is not allowed.
+     */
+    public function bulkAssign(Request $request)
+    {
+        try {
+            $user = Auth::user();
+            if (!$user->hasRole('superadmin')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only superadmin can bulk assign tele-callers.',
+                ], 403);
+            }
+
+            $validated = $request->validate([
+                'lead_ids' => 'required|array|min:1',
+                'lead_ids.*' => 'integer|distinct|exists:leads,id',
+                'tele_caller_id' => 'required|exists:users,id',
+                'mode' => 'required|in:assign,reassign',
+            ]);
+
+            $teleCallerUser = User::findOrFail($validated['tele_caller_id']);
+            if (!$teleCallerUser->hasRole('tele-caller')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected user must have Tele-caller role.',
+                ], 422);
+            }
+
+            $teleCallerEmployee = Employee::where('user_id', $teleCallerUser->id)->first();
+            if (!$teleCallerEmployee) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected tele-caller has no employee record.',
+                ], 422);
+            }
+
+            if ($teleCallerEmployee->is_left === 'yes' || $teleCallerEmployee->employee_status !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Selected tele-caller is not active.',
+                ], 422);
+            }
+
+            $leadIds = collect($validated['lead_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+            $leadStates = Lead::query()
+                ->whereIn('id', $leadIds)
+                ->withCount([
+                    'assignments as tele_caller_assignment_count' => function ($query) {
+                        $query->where('assignment_type', 'tele_caller');
+                    }
+                ])
+                ->get();
+
+            if ($leadStates->count() !== $leadIds->count()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Some selected leads were not found.',
+                ], 422);
+            }
+
+            $hasAssigned = $leadStates->contains(fn ($lead) => (int) $lead->tele_caller_assignment_count > 0);
+            $hasUnassigned = $leadStates->contains(fn ($lead) => (int) $lead->tele_caller_assignment_count === 0);
+
+            if ($hasAssigned && $hasUnassigned) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Select either only unassigned leads (assign) or only assigned leads (reassign).',
+                ], 422);
+            }
+
+            if ($validated['mode'] === 'assign' && $hasAssigned) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Assignment mode supports only unassigned leads.',
+                ], 422);
+            }
+
+            if ($validated['mode'] === 'reassign' && $hasUnassigned) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Reassignment mode supports only already assigned leads.',
+                ], 422);
+            }
+
+            DB::transaction(function () use ($leadStates, $teleCallerUser, $user, $validated) {
+                foreach ($leadStates as $lead) {
+                    $this->authorize('assign', $lead);
+
+                    $lead->assignments()
+                        ->where('assignment_type', 'tele_caller')
+                        ->delete();
+
+                    $lead->assignments()->create([
+                        'user_id' => $teleCallerUser->id,
+                        'assignment_type' => 'tele_caller',
+                        'assigned_by' => $user->id,
+                    ]);
+
+                    $currentSalesConsultant = $lead->assignments()
+                        ->where('assignment_type', 'sales_consultant')
+                        ->latest('id')
+                        ->first();
+
+                    $lead->assigned_to = $currentSalesConsultant?->user_id ?? $teleCallerUser->id;
+                    $lead->save();
+
+                    $activityTitle = $validated['mode'] === 'assign'
+                        ? 'Lead bulk assigned'
+                        : 'Lead bulk reassigned';
+
+                    $lead->activities()->create([
+                        'activity_type' => 'lead_assigned',
+                        'title' => $activityTitle,
+                        'description' => 'Tele-caller: ' . $teleCallerUser->name . ' · by ' . $user->name . ' (bulk ' . $validated['mode'] . ')',
+                        'activity_date' => now(),
+                        'created_by' => $user->id,
+                    ]);
+                }
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tele-caller ' . ($validated['mode'] === 'assign' ? 'assigned' : 'reassigned') . ' successfully for selected leads.',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            Log::error('Error in bulk lead assignment: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to process bulk assignment. Please try again.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Get active tele-callers for bulk assignment.
+     */
+    public function getActiveTeleCallers()
+    {
+        try {
+            $authUser = Auth::user();
+            if (!$authUser->hasRole('superadmin')) {
+                return response()->json([], 403);
+            }
+
+            $teleCallers = Employee::query()
+                ->where('is_user', 'yes')
+                ->where('employee_status', 'active')
+                ->where('is_left', 'no')
+                ->with('user.roles')
+                ->get()
+                ->filter(fn ($employee) => $employee->user && $employee->user->hasRole('tele-caller'))
+                ->map(function ($employee) {
+                    return [
+                        'id' => $employee->user_id,
+                        'name' => $employee->user->name,
+                        'email' => $employee->user->email ?? '',
+                    ];
+                })
+                ->values();
+
+            return response()->json($teleCallers);
+        } catch (Exception $e) {
+            Log::error('Error fetching active tele-callers: ' . $e->getMessage());
+            return response()->json(['error' => 'Unable to load tele-callers'], 500);
+        }
+    }
+
     // ============================================
     // AJAX Endpoints for Cascading Dropdowns
     // ============================================

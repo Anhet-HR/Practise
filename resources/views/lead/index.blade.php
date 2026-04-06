@@ -138,6 +138,16 @@
                     </button>
                 </div>
             </div>
+            @can('leads:assign')
+            <div class="col-12 col-md-auto d-flex align-items-end">
+                <div class="d-flex gap-2 align-items-center">
+                    <button type="button" id="openBulkAssignBtn" class="btn btn-outline-primary" disabled>
+                        <i class='bx bx-user-check me-1'></i> Bulk Assign/Reassign
+                    </button>
+                    <small id="bulkSelectionCount" class="text-muted">0 selected</small>
+                </div>
+            </div>
+            @endcan
         </div>
     </div>
 
@@ -145,6 +155,11 @@
         <table class="table table-hover">
             <thead>
                 <tr>
+                    @can('leads:assign')
+                    <th width="40">
+                        <input type="checkbox" class="form-check-input" id="selectAllLeads">
+                    </th>
+                    @endcan
                     <th>ID</th>
                     <th>TYPE</th>
                     <th>SOURCE</th>
@@ -162,7 +177,7 @@
             </thead>
             <tbody id="leadsTableBody">
                 <tr>
-                    <td colspan="13" class="text-center">
+                    <td colspan="@can('leads:assign')14 @else 13 @endcan" class="text-center">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
@@ -199,8 +214,49 @@
 function initializePage() {
     const isSuperAdmin = {{ auth()->user()->hasRole('superadmin') ? 'true' : 'false' }};
     const isTeleCaller = {{ auth()->user()->hasRole('tele-caller') ? 'true' : 'false' }};
+    const canAssign = {{ auth()->user()->can('leads:assign') ? 'true' : 'false' }};
     const currentUserCompanyId = '{{ auth()->user()->employee->company_id ?? '' }}';
     const currentUserName = @json(auth()->user()->name ?? '');
+    const tableColumnCount = canAssign ? 14 : 13;
+
+    function resetBulkSelection() {
+        if (!canAssign) return;
+        $('#selectAllLeads').prop('checked', false);
+        $('.bulk-lead-checkbox').prop('checked', false);
+        updateBulkSelectionState();
+    }
+
+    function getSelectedLeadRows() {
+        if (!canAssign) return [];
+        return $('.bulk-lead-checkbox:checked').map(function () {
+            return {
+                id: parseInt($(this).val(), 10),
+                hasTeleCaller: String($(this).data('has-tele-caller')) === '1',
+            };
+        }).get();
+    }
+
+    function updateBulkSelectionState() {
+        if (!canAssign) return;
+        const selectedCount = $('.bulk-lead-checkbox:checked').length;
+        $('#bulkSelectionCount').text(selectedCount + ' selected');
+        $('#openBulkAssignBtn').prop('disabled', selectedCount === 0);
+    }
+
+    function loadBulkTeleCallers() {
+        $('#assignTeleCallerId').html('<option value="">Loading tele-callers...</option>').prop('disabled', true);
+        $.get('{{ route("leads.ajax.tele-callers") }}', function (data) {
+            $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', false);
+            (data || []).forEach(function (caller) {
+                $('#assignTeleCallerId').append(
+                    '<option value="' + caller.id + '">' + caller.name + ' (' + (caller.email || '') + ')</option>'
+                );
+            });
+        }).fail(function () {
+            $('#assignTeleCallerId').html('<option value="">Error loading tele-callers</option>').prop('disabled', true);
+            $('#assignModalError').text('Unable to load tele-callers. Please try again.').removeClass('d-none');
+        });
+    }
 
     function loadLeads(page) {
         page = page || 1;
@@ -212,7 +268,7 @@ function initializePage() {
         };
 
         $('#leadsTableBody').html(
-            '<tr><td colspan="13" class="text-center">' +
+            '<tr><td colspan="' + tableColumnCount + '" class="text-center">' +
             '<div class="spinner-border text-primary" role="status">' +
             '<span class="visually-hidden">Loading...</span></div></td></tr>'
         );
@@ -226,14 +282,16 @@ function initializePage() {
                 if (response.success) {
                     $('#leadsTableBody').html(response.html);
                     $('#paginationContainer').html(response.pagination);
+                    resetBulkSelection();
                     attachPaginationHandlers();
                 }
             },
             error: function () {
                 $('#leadsTableBody').html(
-                    '<tr><td colspan="13" class="text-center text-danger">Error loading data. Please try again.</td></tr>'
+                    '<tr><td colspan="' + tableColumnCount + '" class="text-center text-danger">Error loading data. Please try again.</td></tr>'
                 );
                 $('#paginationContainer').html('');
+                resetBulkSelection();
             }
         });
     }
@@ -263,6 +321,58 @@ function initializePage() {
         $('#searchInput').on('keypress', function (e) {
             if (e.which === 13) loadLeads(1);
         });
+
+        $(document).on('change', '#selectAllLeads', function () {
+            $('.bulk-lead-checkbox').prop('checked', $(this).is(':checked'));
+            updateBulkSelectionState();
+        });
+
+        $(document).on('change', '.bulk-lead-checkbox', function () {
+            const total = $('.bulk-lead-checkbox').length;
+            const checked = $('.bulk-lead-checkbox:checked').length;
+            $('#selectAllLeads').prop('checked', total > 0 && total === checked);
+            updateBulkSelectionState();
+        });
+
+        $(document).on('click', '#openBulkAssignBtn', function () {
+            const selectedLeads = getSelectedLeadRows();
+            if (!selectedLeads.length) {
+                toastr.error('Please select at least one lead.');
+                return;
+            }
+
+            const hasAssigned = selectedLeads.some(function (lead) { return lead.hasTeleCaller; });
+            const hasUnassigned = selectedLeads.some(function (lead) { return !lead.hasTeleCaller; });
+            if (hasAssigned && hasUnassigned) {
+                toastr.error('Select either only unassigned leads (assign) or only assigned leads (reassign).');
+                return;
+            }
+
+            const mode = hasAssigned ? 'reassign' : 'assign';
+            $('#assignActionMode').val(mode);
+            $('#assignLeadIds').val(selectedLeads.map(function (lead) { return lead.id; }).join(','));
+            $('#assignLeadId').val('');
+            $('#assignModalError').addClass('d-none').text('');
+            $('#assignModalNoCompany').addClass('d-none');
+            $('#assignModalModeHint').removeClass('d-none').text(
+                mode === 'assign'
+                    ? 'Bulk assign mode: only unassigned leads are selected.'
+                    : 'Bulk reassign mode: only already assigned leads are selected.'
+            );
+
+            $('#assignLeadModalLabel').html('<i class="bx bx-user-check me-2"></i>' + (mode === 'assign' ? 'Bulk Assign Tele-caller' : 'Bulk Reassign Tele-caller'));
+            $('#assignSubmitBtn').html('<i class="bx bx-check me-1"></i> ' + (mode === 'assign' ? 'Assign Selected' : 'Reassign Selected'));
+
+            $('#assignCompanyWrap, #assignLocationWrap, #assignSalesConsultantWrap').addClass('d-none');
+            $('#assignTeleCallerWrap').removeClass('d-none');
+            $('#assignCompanyId, #assignLocationId, #assignSalesConsultantId').prop('disabled', true);
+            $('#assignTeleCallerName').addClass('d-none').val('');
+            $('#assignTeleCallerId').removeClass('d-none').val('');
+            $('#assignSubmitBtn').prop('disabled', true);
+
+            loadBulkTeleCallers();
+            new bootstrap.Modal(document.getElementById('assignLeadModal')).show();
+        });
     });
 
     // ── Assign Lead Modal ────────────────────────────────────────────────────
@@ -276,6 +386,13 @@ function initializePage() {
         var leadSalesConsultantId = $(this).data('lead-sales-consultant-id') || '';
         var currentUserId         = $(this).data('current-user-id') || '';
         if (!leadId) return;
+
+        $('#assignActionMode').val('single');
+        $('#assignLeadIds').val('');
+        $('#assignLeadModalLabel').html("<i class='bx bx-user-check me-2'></i>Assign Lead");
+        $('#assignSubmitBtn').html("<i class='bx bx-check me-1'></i> Assign");
+        $('#assignCompanyWrap, #assignLocationWrap, #assignSalesConsultantWrap, #assignTeleCallerWrap').removeClass('d-none');
+        $('#assignModalModeHint').addClass('d-none').text('');
 
         $('#assignLeadId').val(leadId);
         $('#assignModalError').addClass('d-none').text('');
@@ -391,6 +508,12 @@ function initializePage() {
 
     // Enable submit button when required fields are filled
     $(document).on('change', '#assignCompanyId, #assignLocationId, #assignTeleCallerId, #assignSalesConsultantId', function () {
+        var actionMode = $('#assignActionMode').val() || 'single';
+        if (actionMode !== 'single') {
+            $('#assignSubmitBtn').prop('disabled', !$('#assignTeleCallerId').val());
+            return;
+        }
+
         var hasCompany        = $('#assignCompanyId').val();
         var hasLocation       = $('#assignLocationId').val();
         var teleCallerId      = $('#assignTeleCallerId').val();
@@ -403,27 +526,64 @@ function initializePage() {
 
     // Assign submit
     $(document).on('click', '#assignSubmitBtn', function () {
+        var actionMode        = $('#assignActionMode').val() || 'single';
         var leadId            = $('#assignLeadId').val();
+        var leadIds           = ($('#assignLeadIds').val() || '').split(',').map(function (value) {
+            return value.trim();
+        }).filter(function (value) { return value.length > 0; });
         var companyId         = $('#assignCompanyId').val();
         var locationId        = $('#assignLocationId').val();
         var teleCallerId      = $('#assignTeleCallerId').val();
         var salesConsultantId = $('#assignSalesConsultantId').val();
 
-        if (!companyId) { $('#assignModalError').text('Please select a company.').removeClass('d-none'); return; }
-        if (!leadId || !locationId) return;
+        if (actionMode === 'single') {
+            if (!companyId) { $('#assignModalError').text('Please select a company.').removeClass('d-none'); return; }
+            if (!leadId || !locationId) return;
+        } else {
+            if (!leadIds.length) { $('#assignModalError').text('Please select leads for bulk action.').removeClass('d-none'); return; }
+            if (!teleCallerId) { $('#assignModalError').text('Please select a tele-caller.').removeClass('d-none'); return; }
+        }
 
         var $btn = $(this).prop('disabled', true);
         $('#assignModalError').addClass('d-none');
+        if (actionMode === 'single') {
+            $.ajax({
+                url: '{{ url("leads") }}/' + leadId + '/assign',
+                type: 'POST',
+                data: {
+                    _token:              $('meta[name="csrf-token"]').attr('content'),
+                    company_id:          companyId,
+                    location_id:         locationId,
+                    tele_caller_id:      teleCallerId,
+                    sales_consultant_id: salesConsultantId,
+                },
+                success: function (res) {
+                    if (res.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('assignLeadModal')).hide();
+                        loadLeads(1);
+                        toastr.success(res.message);
+                    } else {
+                        $('#assignModalError').text(res.message || 'Assign failed').removeClass('d-none');
+                        $btn.prop('disabled', false);
+                    }
+                },
+                error: function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Unable to assign. Please try again.';
+                    $('#assignModalError').text(msg).removeClass('d-none');
+                    $btn.prop('disabled', false);
+                }
+            });
+            return;
+        }
 
         $.ajax({
-            url: '{{ url("leads") }}/' + leadId + '/assign',
+            url: '{{ route("leads.bulk-assign") }}',
             type: 'POST',
             data: {
-                _token:              $('meta[name="csrf-token"]').attr('content'),
-                company_id:          companyId,
-                location_id:         locationId,
-                tele_caller_id:      teleCallerId,
-                sales_consultant_id: salesConsultantId,
+                _token: $('meta[name="csrf-token"]').attr('content'),
+                lead_ids: leadIds,
+                tele_caller_id: teleCallerId,
+                mode: actionMode,
             },
             success: function (res) {
                 if (res.success) {
@@ -431,12 +591,12 @@ function initializePage() {
                     loadLeads(1);
                     toastr.success(res.message);
                 } else {
-                    $('#assignModalError').text(res.message || 'Assign failed').removeClass('d-none');
+                    $('#assignModalError').text(res.message || 'Bulk assignment failed').removeClass('d-none');
                     $btn.prop('disabled', false);
                 }
             },
             error: function (xhr) {
-                var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Unable to assign. Please try again.';
+                var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Unable to process bulk assignment. Please try again.';
                 $('#assignModalError').text(msg).removeClass('d-none');
                 $btn.prop('disabled', false);
             }
