@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\LeadType;
 use App\Models\LeadSource;
 use App\Models\LeadStatus;
+use App\Models\LeadImportBatch;
 use App\Models\EnquiryType;
 use App\Models\Segment;
 use App\Models\SubSegment;
@@ -1407,19 +1408,63 @@ class LeadController extends Controller
 
     public function importLogs(Request $request)
     {
-        $query = CustomLog::query()
-            ->where('context', 'lead_import')
+        $batchFilter = trim($request->string('batch')->toString());
+        $statusFilter = trim($request->string('status')->toString());
+        $dateFrom = trim($request->string('date_from')->toString());
+        $dateTo = trim($request->string('date_to')->toString());
+
+        $query = LeadImportBatch::query()
+            ->with('creator')
             ->orderByDesc('created_at');
 
-        if ($request->filled('batch')) {
-            $query->where('data->batch_id', $request->string('batch')->toString());
+        if ($batchFilter !== '') {
+            $query->where('batch_id', 'like', '%' . $batchFilter . '%');
+        }
+        if (in_array($statusFilter, ['queued', 'processing', 'completed', 'failed'], true)) {
+            $query->where('status', $statusFilter);
+        }
+        if ($dateFrom !== '') {
+            $query->whereDate('created_at', '>=', $dateFrom);
+        }
+        if ($dateTo !== '') {
+            $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        $logs = $query->paginate(50)->withQueryString();
+        $batches = $query->paginate(20)->withQueryString();
+
+        $batchIds = $batches->pluck('batch_id')->filter()->values();
+        $logsByBatch = collect();
+        if ($batchIds->isNotEmpty()) {
+            $logsByBatch = CustomLog::query()
+                ->where('context', 'lead_import')
+                ->whereIn('data->batch_id', $batchIds)
+                ->orderByDesc('created_at')
+                ->get()
+                ->groupBy(fn (CustomLog $log) => (string) data_get($log->data, 'batch_id'));
+        }
+
+        $legacyLogs = collect();
+        if ($batchFilter === '' && $statusFilter === '' && $dateFrom === '' && $dateTo === '') {
+            $legacyLogs = CustomLog::query()
+                ->where('context', 'lead_import')
+                ->where(function ($legacyQuery) {
+                    $legacyQuery
+                        ->whereNull('data->batch_id')
+                        ->orWhere('data->batch_id', '');
+                })
+                ->orderByDesc('created_at')
+                ->limit(25)
+                ->get();
+        }
 
         return view('lead.import-logs', [
-            'logs' => $logs,
-            'batchFilter' => $request->string('batch')->toString(),
+            'batches' => $batches,
+            'logsByBatch' => $logsByBatch,
+            'legacyLogs' => $legacyLogs,
+            'batchFilter' => $batchFilter,
+            'statusFilter' => $statusFilter,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
         ]);
     }
 
@@ -1442,6 +1487,13 @@ class LeadController extends Controller
         }
 
         $batchId = uniqid('lead_import_', true);
+
+        LeadImportBatch::create([
+            'batch_id' => $batchId,
+            'file_path' => $storedPath,
+            'created_by' => Auth::id(),
+            'status' => 'queued',
+        ]);
 
         \App\Jobs\ProcessLeadImport::dispatch($storedPath, $batchId, Auth::id())
             ->onConnection(config('queue.lead_import_connection'));
