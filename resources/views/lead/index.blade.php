@@ -452,15 +452,62 @@ function initializePage() {
                     );
                 });
 
-                if (window.assignLeadPendingLocationId) {
-                    $('#assignLocationId').val(String(window.assignLeadPendingLocationId)).trigger('change');
-                    window.assignLeadPendingLocationId = '';
+                var pendingLocationId = window.assignLeadPendingLocationId ? String(window.assignLeadPendingLocationId) : '';
+                var selectedLocationId = '';
+                if (pendingLocationId && $('#assignLocationId option[value="' + pendingLocationId + '"]').length) {
+                    selectedLocationId = pendingLocationId;
+                } else if ((data || []).length > 0) {
+                    // Default to the first available location so assignees can load immediately.
+                    selectedLocationId = String(data[0].id);
+                }
+
+                window.assignLeadPendingLocationId = '';
+                if (selectedLocationId) {
+                    $('#assignLocationId').val(selectedLocationId);
+                    loadAssignableUsers(selectedLocationId);
                 }
             }).fail(function () {
                 $('#assignLocationId').html('<option value="">Error loading locations</option>');
                 $('#assignModalError').text('Unable to load locations for selected company.').removeClass('d-none');
             });
         }
+    }
+
+    function loadAssignableUsers(locationId) {
+        $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', !locationId || (!isSuperAdmin && isTeleCaller));
+        $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
+        $('#assignSubmitBtn').prop('disabled', true);
+
+        if (!locationId) return;
+
+        $('#assignTeleCallerId, #assignSalesConsultantId').html('<option value="">Loading...</option>');
+        $.get('{{ url("leads/ajax/assignable-users") }}/' + locationId, function (data) {
+            $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', !isSuperAdmin && isTeleCaller);
+            (data.tele_callers || []).forEach(function (c) {
+                $('#assignTeleCallerId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
+            });
+            $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', false);
+            (data.sales_consultants || []).forEach(function (c) {
+                $('#assignSalesConsultantId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
+            });
+
+            var shouldPreload = window.assignLeadPreload && (isSuperAdmin || (window.assignLeadCurrentUserId && String(window.assignLeadPreload.teleCallerId) === String(window.assignLeadCurrentUserId)));
+            if (shouldPreload) {
+                if (window.assignLeadPreload.teleCallerId) $('#assignTeleCallerId').val(window.assignLeadPreload.teleCallerId);
+                if (window.assignLeadPreload.salesConsultantId) $('#assignSalesConsultantId').val(window.assignLeadPreload.salesConsultantId);
+                $('#assignTeleCallerId, #assignSalesConsultantId').trigger('change');
+                window.assignLeadPreload = null;
+            }
+
+            if (!isSuperAdmin && isTeleCaller && window.assignLeadCurrentUserId) {
+                $('#assignTeleCallerId').val(window.assignLeadCurrentUserId);
+                $('#assignTeleCallerName').val(currentUserName).removeClass('d-none');
+                $('#assignTeleCallerId').addClass('d-none').prop('disabled', true);
+            }
+        }).fail(function () {
+            $('#assignTeleCallerId').html('<option value="">Error loading tele-callers</option>');
+            $('#assignSalesConsultantId').html('<option value="">Error loading sales consultants</option>');
+        });
     }
 
     // Company → Location cascade
@@ -470,40 +517,7 @@ function initializePage() {
 
     // Location → Tele-caller & Sales Consultant cascade
     $(document).on('change', '#assignLocationId', function () {
-        var locationId = $(this).val();
-        $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', !locationId || (!isSuperAdmin && isTeleCaller));
-        $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', !locationId);
-        $('#assignSubmitBtn').prop('disabled', true);
-        if (locationId) {
-            $('#assignTeleCallerId, #assignSalesConsultantId').html('<option value="">Loading...</option>');
-            $.get('{{ url("leads/ajax/assignable-users") }}/' + locationId, function (data) {
-                $('#assignTeleCallerId').html('<option value="">Select Tele-caller</option>').prop('disabled', !isSuperAdmin && isTeleCaller);
-                (data.tele_callers || []).forEach(function (c) {
-                    $('#assignTeleCallerId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
-                });
-                $('#assignSalesConsultantId').html('<option value="">Select Sales Consultant (optional)</option>').prop('disabled', false);
-                (data.sales_consultants || []).forEach(function (c) {
-                    $('#assignSalesConsultantId').append('<option value="' + c.id + '">' + c.name + ' (' + (c.email || '') + ')</option>');
-                });
-
-                var shouldPreload = window.assignLeadPreload && (isSuperAdmin || (window.assignLeadCurrentUserId && String(window.assignLeadPreload.teleCallerId) === String(window.assignLeadCurrentUserId)));
-                if (shouldPreload) {
-                    if (window.assignLeadPreload.teleCallerId) $('#assignTeleCallerId').val(window.assignLeadPreload.teleCallerId);
-                    if (window.assignLeadPreload.salesConsultantId) $('#assignSalesConsultantId').val(window.assignLeadPreload.salesConsultantId);
-                    $('#assignTeleCallerId, #assignSalesConsultantId').trigger('change');
-                    window.assignLeadPreload = null;
-                }
-
-                if (!isSuperAdmin && isTeleCaller && window.assignLeadCurrentUserId) {
-                    $('#assignTeleCallerId').val(window.assignLeadCurrentUserId);
-                    $('#assignTeleCallerName').val(currentUserName).removeClass('d-none');
-                    $('#assignTeleCallerId').addClass('d-none').prop('disabled', true);
-                }
-            }).fail(function () {
-                $('#assignTeleCallerId').html('<option value="">Error loading tele-callers</option>');
-                $('#assignSalesConsultantId').html('<option value="">Error loading sales consultants</option>');
-            });
-        }
+        loadAssignableUsers($(this).val());
     });
 
     // Enable submit button when required fields are filled
