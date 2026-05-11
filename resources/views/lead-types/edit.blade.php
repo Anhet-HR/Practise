@@ -39,6 +39,7 @@
                             <option value="under_15_days" {{ old('likely_purchase', $leadType->likely_purchase) == 'under_15_days' ? 'selected' : '' }}>Under 15 Days</option>
                             <option value="15_to_45_days" {{ old('likely_purchase', $leadType->likely_purchase) == '15_to_45_days' ? 'selected' : '' }}>15 to 45 Days</option>
                             <option value="above_45_days" {{ old('likely_purchase', $leadType->likely_purchase) == 'above_45_days' ? 'selected' : '' }}>Above 45 Days</option>
+                            <option value="invalid_enquiry_closed" {{ old('likely_purchase', $leadType->likely_purchase) == 'invalid_enquiry_closed' ? 'selected' : '' }}>Invalid Enquiry (Closed)</option>
                         </select>
                         @error('likely_purchase')
                             <div class="invalid-feedback">{{ $message }}</div>

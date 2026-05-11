@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\CustomLog;
 use App\Models\Lead;
+use App\Models\StatusSource;
 use App\Models\VehicleModel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,6 +33,13 @@ class ProcessUserDataImport implements ShouldQueue
 
     public function handle(): void
     {
+        $statusSource = StatusSource::find($this->statusSourceId);
+        $normalizedResponse = $statusSource ? strtolower(trim((string) $statusSource->response)) : '';
+        $normalizedResponse = preg_replace('/[\s_-]+/', ' ', $normalizedResponse ?? '');
+        $isTestDriveScheduled = $statusSource
+            && str_contains($normalizedResponse, 'test drive')
+            && str_contains($normalizedResponse, 'scheduled');
+
         $fullPath = Storage::path($this->path);
 
         if (!is_readable($fullPath)) {
@@ -166,6 +174,22 @@ class ProcessUserDataImport implements ShouldQueue
             $lead = $query->first();
 
             if ($lead) {
+                if ($isTestDriveScheduled) {
+                    $invalid++;
+                    CustomLog::create([
+                        'context' => 'user_data_import',
+                        'level'   => 'warning',
+                        'message' => 'Skipped row: Test Drive Scheduled requires Test Drive Date & Time',
+                        'data'    => [
+                            'batch_id'   => $this->batchId,
+                            'row_number' => $rowNumber,
+                            'row'        => $data,
+                            'errors'     => ['Test Drive Scheduled cannot be set through this import because Test Drive Date & Time is required.'],
+                        ],
+                    ]);
+                    continue;
+                }
+
                 $lead->update(['lead_response_id' => $this->statusSourceId]);
                 $updated++;
                 CustomLog::create([
@@ -181,6 +205,22 @@ class ProcessUserDataImport implements ShouldQueue
                     ],
                 ]);
             } else {
+                if ($isTestDriveScheduled) {
+                    $invalid++;
+                    CustomLog::create([
+                        'context' => 'user_data_import',
+                        'level'   => 'warning',
+                        'message' => 'Skipped row: Test Drive Scheduled requires Test Drive Date & Time',
+                        'data'    => [
+                            'batch_id'   => $this->batchId,
+                            'row_number' => $rowNumber,
+                            'row'        => $data,
+                            'errors'     => ['Test Drive Scheduled cannot be set through this import because Test Drive Date & Time is required.'],
+                        ],
+                    ]);
+                    continue;
+                }
+
                 Lead::create([
                     'first_name'       => $data['first_name'],
                     'last_name'        => $data['last_name'] ?? null,

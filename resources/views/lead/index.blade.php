@@ -3,6 +3,17 @@
 @section('title', 'Leads')
 
 @section('content')
+@php
+    $isSuperAdminView = auth()->user()->hasRole('superadmin');
+    $isTeleCallerView = auth()->user()->hasRole('tele-caller') && !$isSuperAdminView;
+    $showIdColumn = !$isTeleCallerView;
+    $showCompanyColumn = !$isTeleCallerView;
+    $showTeleCallerColumn = !$isTeleCallerView;
+    $canAssignLeads = auth()->user()->can('leads:assign');
+    $leadTableColumnCount = $isTeleCallerView
+        ? ($canAssignLeads ? 11 : 10)
+        : ($canAssignLeads ? 14 : 13);
+@endphp
 <h4 class="py-3 breadcrumb-wrapper mb-4">
     Leads Management
 </h4>
@@ -24,8 +35,13 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0">Lead List</h5>
-        @can('leads:create')
         <div class="d-flex gap-2 align-items-center">
+            @if(auth()->user()->hasRole('superadmin'))
+            <a href="{{ route('leads.export') }}" id="exportLeadsBtn" class="btn btn-outline-success btn-sm">
+                <i class="bx bx-export me-1"></i> Export Leads
+            </a>
+            @endif
+            @can('leads:create')
             <a href="{{ route('leads.import.template') }}" class="btn btn-outline-secondary btn-sm">
                 <i class="bx bx-download me-1"></i> Sample CSV
             </a>
@@ -41,8 +57,8 @@
             <a href="{{ route('leads.create') }}" class="btn btn-primary btn-sm">
                 <i class="bx bx-plus"></i> Add Lead
             </a>
+            @endcan
         </div>
-        @endcan
     </div>
 
     @can('leads:create')
@@ -60,7 +76,10 @@
                     </button>
                 </div>
                 <div class="col-12">
-                    <small class="text-muted">Only CSV files matching the Sample CSV template format are supported.</small>
+                    <small class="text-muted">
+                        Only CSV files matching the Sample CSV template format are supported.
+                        Include <strong>lead_date</strong> in <code>YYYY-MM-DD</code> format (future dates are not allowed).
+                    </small>
                 </div>
             </form>
         </div>
@@ -128,6 +147,17 @@
                     @endforeach
                 </select>
             </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label">Lead Response</label>
+                <select id="filterLeadResponse" class="form-select">
+                    <option value="">All Responses</option>
+                    @foreach($statusSources as $source)
+                        <option value="{{ $source->id }}">
+                            {{ $source->response }}{{ $source->leadStatus ? ' (' . $source->leadStatus->name . ')' : '' }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
             <div class="col-12 col-md-auto d-flex align-items-end">
                 <div class="d-flex gap-2">
                     <button type="button" id="applyFilters" class="btn btn-primary" title="Filter">
@@ -152,7 +182,7 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover">
+        <table class="table table-hover table-sm lead-list-table">
             <thead>
                 <tr>
                     @can('leads:assign')
@@ -160,16 +190,22 @@
                         <input type="checkbox" class="form-check-input" id="selectAllLeads">
                     </th>
                     @endcan
+                    @if($showIdColumn)
                     <th>ID</th>
+                    @endif
                     <th>TYPE</th>
                     <th>SOURCE</th>
                     <th>DATE</th>
                     <th>NAME</th>
                     <th>MOBILE</th>
+                    @if($showCompanyColumn)
                     <th>COMPANY</th>
+                    @endif
                     <th>CITY</th>
                     <th>NEXT FOLLOW UP</th>
+                    @if($showTeleCallerColumn)
                     <th>TELE-CALLER</th>
+                    @endif
                     <th>SALES CONSULTANT</th>
                     <th>STATUS</th>
                     <th width="80">ACTION</th>
@@ -177,7 +213,7 @@
             </thead>
             <tbody id="leadsTableBody">
                 <tr>
-                    <td colspan="@can('leads:assign')14 @else 13 @endcan" class="text-center">
+                    <td colspan="{{ $leadTableColumnCount }}" class="text-center">
                         <div class="spinner-border text-primary" role="status">
                             <span class="visually-hidden">Loading...</span>
                         </div>
@@ -197,7 +233,32 @@
 
 @section('page-style')
 <style>
-.table th { white-space: nowrap; }
+/* Keep lead list readable without left-right scrolling. */
+.lead-list-table {
+    width: 100%;
+    table-layout: fixed;
+    font-size: 0.82rem;
+}
+
+.lead-list-table th,
+.lead-list-table td {
+    padding: 0.45rem 0.4rem;
+    white-space: normal;
+    word-break: break-word;
+    vertical-align: middle;
+}
+
+/* Keep key fields compact and single-line. */
+.lead-list-table th:nth-child(2),
+.lead-list-table td:nth-child(2),
+.lead-list-table th:nth-child(5),
+.lead-list-table td:nth-child(5),
+.lead-list-table th:nth-child(7),
+.lead-list-table td:nth-child(7),
+.lead-list-table th:last-child,
+.lead-list-table td:last-child {
+    white-space: nowrap;
+}
 </style>
 @endsection
 
@@ -217,7 +278,7 @@ function initializePage() {
     const canAssign = {{ auth()->user()->can('leads:assign') ? 'true' : 'false' }};
     const currentUserCompanyId = '{{ auth()->user()->employee->company_id ?? '' }}';
     const currentUserName = @json(auth()->user()->name ?? '');
-    const tableColumnCount = canAssign ? 14 : 13;
+    const tableColumnCount = {{ $leadTableColumnCount }};
 
     function resetBulkSelection() {
         if (!canAssign) return;
@@ -264,6 +325,7 @@ function initializePage() {
             search:          $('#searchInput').val(),
             lead_type_id:    $('#filterType').val(),
             lead_source_id:  $('#filterSource').val(),
+            lead_response_id: $('#filterLeadResponse').val(),
             page:            page
         };
 
@@ -308,13 +370,32 @@ function initializePage() {
     $(document).ready(function () {
         loadLeads(1);
 
+        $('#exportLeadsBtn').on('click', function (e) {
+            e.preventDefault();
+
+            const params = new URLSearchParams();
+            const search = $('#searchInput').val();
+            const leadTypeId = $('#filterType').val();
+            const leadSourceId = $('#filterSource').val();
+            const leadResponseId = $('#filterLeadResponse').val();
+
+            if (search) params.append('search', search);
+            if (leadTypeId) params.append('lead_type_id', leadTypeId);
+            if (leadSourceId) params.append('lead_source_id', leadSourceId);
+            if (leadResponseId) params.append('lead_response_id', leadResponseId);
+
+            const baseUrl = '{{ route("leads.export") }}';
+            const query = params.toString();
+            window.location.href = query ? `${baseUrl}?${query}` : baseUrl;
+        });
+
         $('#applyFilters').on('click', function () {
             loadLeads(1);
         });
 
         $('#resetFilters').on('click', function () {
             $('#searchInput').val('');
-            $('#filterType, #filterSource').val('');
+            $('#filterType, #filterSource, #filterLeadResponse').val('');
             loadLeads(1);
         });
 

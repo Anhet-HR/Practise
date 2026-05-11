@@ -119,17 +119,21 @@
                         </div>
                         <div class="col-md-12">
                             <label class="form-label">Lead Response</label>
-                            <select name="lead_response" class="form-select">
+                            <select name="lead_response" id="call_lead_response" class="form-select">
                                 <option value="">Select response</option>
                                 @php
                                     $statusSources = \App\Models\StatusSource::with('leadStatus')->get();
                                 @endphp
                                 @foreach($statusSources as $response)
-                                    <option value="{{ $response->id }}">
+                                    <option value="{{ $response->id }}" data-response-name="{{ strtolower(trim($response->response)) }}">
                                         {{ $response->response }} @if($response->leadStatus) ({{ $response->leadStatus->name }}) @endif
                                     </option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="col-md-6" id="call_test_drive_at_wrap" style="display: none;">
+                            <label class="form-label">Test Drive Date & Time <span class="text-danger">*</span></label>
+                            <input type="datetime-local" name="test_drive_at" id="call_test_drive_at" class="form-control">
                         </div>
                         <div class="col-md-12">
                             <label class="form-label">Likely Purchase</label>
@@ -146,6 +150,8 @@
                                             15 to 45 Days
                                         @elseif($type->likely_purchase == 'above_45_days')
                                             Above 45 Days
+                                        @elseif($type->likely_purchase == 'invalid_enquiry_closed')
+                                            Invalid Enquiry (Closed)
                                         @else
                                             {{ $type->likely_purchase }}
                                         @endif
@@ -178,6 +184,46 @@ document.addEventListener('DOMContentLoaded', function() {
     const callForm = document.getElementById('callForm');
     const saveBtn = document.getElementById('saveCallBtn');
     const modal = new bootstrap.Modal(document.getElementById('addCallModal'));
+    const leadResponseSelect = document.getElementById('call_lead_response');
+    const testDriveWrap = document.getElementById('call_test_drive_at_wrap');
+    const testDriveInput = document.getElementById('call_test_drive_at');
+
+    function currentDateTimeLocalValue() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    function toggleCallTestDriveField() {
+        if (!leadResponseSelect || !testDriveWrap || !testDriveInput) return;
+
+        const selected = leadResponseSelect.options[leadResponseSelect.selectedIndex];
+        const responseName = ((selected && selected.dataset ? selected.dataset.responseName : '') || '')
+            .toString()
+            .toLowerCase()
+            .replace(/[\s_-]+/g, ' ')
+            .trim();
+        const isTestDriveScheduled = responseName.includes('test drive') && responseName.includes('scheduled');
+
+        if (isTestDriveScheduled) {
+            testDriveWrap.style.display = '';
+            testDriveInput.required = true;
+            testDriveInput.min = currentDateTimeLocalValue();
+        } else {
+            testDriveWrap.style.display = 'none';
+            testDriveInput.required = false;
+            testDriveInput.value = '';
+        }
+    }
+
+    if (leadResponseSelect) {
+        leadResponseSelect.addEventListener('change', toggleCallTestDriveField);
+        toggleCallTestDriveField();
+    }
 
     if (callForm) {
         callForm.addEventListener('submit', function(e) {

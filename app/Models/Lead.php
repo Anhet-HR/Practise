@@ -44,6 +44,7 @@ class Lead extends Model
         'exchange_no_of_owners',
         'likely_purchase',
         'lead_response_id',
+        'test_drive_at',
         'next_follow_up',
         
         // Page 5 - Assignment
@@ -59,6 +60,7 @@ class Lead extends Model
 
     protected $casts = [
         'next_follow_up' => 'date',
+        'test_drive_at' => 'datetime',
         'exchange_manufacture_year' => 'integer',
         'exchange_no_of_owners' => 'integer',
     ];

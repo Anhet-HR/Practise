@@ -8,6 +8,7 @@ use App\Models\Lead;
 use App\Models\LeadImportBatch;
 use App\Models\LeadSource;
 use App\Models\VehicleModel;
+use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -89,6 +90,7 @@ class ProcessLeadImport implements ShouldQueue
             'email',
             'city',
             'vehicle_model',
+            'lead_date',
         ];
 
         $header = null;
@@ -151,6 +153,7 @@ class ProcessLeadImport implements ShouldQueue
                 'email'        => 'nullable|email|max:255',
                 'city'         => 'nullable|string|max:100',
                 'vehicle_model' => 'nullable|string|max:255',
+                'lead_date'    => 'required|date|before_or_equal:today',
             ]);
 
             if ($validator->fails()) {
@@ -219,7 +222,9 @@ class ProcessLeadImport implements ShouldQueue
                 continue;
             }
 
-            Lead::create([
+            $leadDate = Carbon::parse($data['lead_date'])->startOfDay();
+
+            $lead = Lead::create([
                 'first_name'      => $data['first_name'],
                 'last_name'       => $data['last_name'] ?? null,
                 'mobile_no'       => $data['mobile_no'],
@@ -231,6 +236,12 @@ class ProcessLeadImport implements ShouldQueue
                 'created_by'      => $this->createdBy,
                 'status'          => 'active',
             ]);
+
+            // Store imported lead date as record creation date.
+            $lead->timestamps = false;
+            $lead->created_at = $leadDate;
+            $lead->updated_at = $leadDate;
+            $lead->save();
             $inserted++;
         }
 

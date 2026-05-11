@@ -1,3 +1,15 @@
+@php
+    $isSuperAdminView = auth()->user()->hasRole('superadmin');
+    $isTeleCallerView = auth()->user()->hasRole('tele-caller') && !$isSuperAdminView;
+    $showIdColumn = !$isTeleCallerView;
+    $showCompanyColumn = !$isTeleCallerView;
+    $showTeleCallerColumn = !$isTeleCallerView;
+    $canAssignLeads = auth()->user()->can('leads:assign');
+    $leadTableColumnCount = $isTeleCallerView
+        ? ($canAssignLeads ? 11 : 10)
+        : ($canAssignLeads ? 14 : 13);
+@endphp
+
 @forelse($leads as $lead)
 @php
     $tc = $lead->teleCallers->first();
@@ -14,7 +26,9 @@
         >
     </td>
     @endcan
+    @if($showIdColumn)
     <td>{{ $lead->id }}</td>
+    @endif
     <td>
         @if($lead->leadType)
             @php
@@ -34,12 +48,16 @@
     <td>{{ $lead->created_at->format('d/m/Y') }}</td>
     <td>{{ $lead->first_name }} {{ $lead->last_name }}</td>
     <td>{{ $lead->mobile_no }}</td>
+    @if($showCompanyColumn)
     <td>{{ $lead->company?->name ?? '-' }}</td>
+    @endif
     <td>{{ $lead->city ?? '-' }}</td>
     <td>{{ $lead->next_follow_up ? \Carbon\Carbon::parse($lead->next_follow_up)->format('d/m/Y') : '-' }}</td>
+    @if($showTeleCallerColumn)
     <td>
         {{ $tc ? $tc->name : 'Unassigned' }}
     </td>
+    @endif
     <td>
         {{ $sc ? $sc->name : 'Not set' }}
     </td>
@@ -56,6 +74,6 @@
 </tr>
 @empty
 <tr>
-    <td colspan="@can('leads:assign')14 @else 13 @endcan" class="text-center text-muted">No leads found</td>
+    <td colspan="{{ $leadTableColumnCount }}" class="text-center text-muted">No leads found</td>
 </tr>
 @endforelse

@@ -221,10 +221,14 @@
 
                             <div class="col-md-4">
                                 <label class="form-label">Lead Response</label>
-                                <select name="lead_response_id" class="form-select @error('lead_response_id') is-invalid @enderror">
+                                <select name="lead_response_id" id="lead_response_id" class="form-select @error('lead_response_id') is-invalid @enderror">
                                     <option value="">Select Lead Response</option>
                                     @foreach($statusSources as $response)
-                                        <option value="{{ $response->id }}" {{ old('lead_response_id') == $response->id ? 'selected' : '' }}>
+                                        <option
+                                            value="{{ $response->id }}"
+                                            data-response-name="{{ strtolower(trim($response->response)) }}"
+                                            {{ old('lead_response_id') == $response->id ? 'selected' : '' }}
+                                        >
                                             {{ $response->response }}
                                             @if($response->leadStatus)
                                                 ({{ ucfirst($response->leadStatus->name) }})
@@ -233,6 +237,20 @@
                                     @endforeach
                                 </select>
                                 @error('lead_response_id')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-4" id="test_drive_at_wrap" style="display: none;">
+                                <label class="form-label">Test Drive Date & Time <span class="text-danger">*</span></label>
+                                <input
+                                    type="datetime-local"
+                                    name="test_drive_at"
+                                    id="test_drive_at"
+                                    class="form-control @error('test_drive_at') is-invalid @enderror"
+                                    value="{{ old('test_drive_at') }}"
+                                >
+                                @error('test_drive_at')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
@@ -432,6 +450,8 @@
                                                     15 to 45 Days
                                                 @elseif($type->likely_purchase == 'above_45_days')
                                                     Above 45 Days
+                                                @elseif($type->likely_purchase == 'invalid_enquiry_closed')
+                                                    Invalid Enquiry (Closed)
                                                 @else
                                                     {{ $type->likely_purchase }}
                                                 @endif
@@ -856,6 +876,40 @@ function initializePage() {
             }
         }, 500);
     }
+
+    function getCurrentDateTimeLocal() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    function toggleTestDriveField() {
+        const selectedOption = $('#lead_response_id option:selected');
+        const responseName = (selectedOption.data('response-name') || '')
+            .toString()
+            .toLowerCase()
+            .replace(/[\s_-]+/g, ' ')
+            .trim();
+        const isTestDriveScheduled = responseName.includes('test drive') && responseName.includes('scheduled');
+        const $testDriveInput = $('#test_drive_at');
+
+        if (isTestDriveScheduled) {
+            $('#test_drive_at_wrap').show();
+            $testDriveInput.prop('required', true);
+            $testDriveInput.attr('min', getCurrentDateTimeLocal());
+        } else {
+            $('#test_drive_at_wrap').hide();
+            $testDriveInput.prop('required', false);
+            $testDriveInput.val('');
+        }
+    }
+
+    $('#lead_response_id').on('change', toggleTestDriveField);
+    toggleTestDriveField();
 
     // Cascading Dropdowns - Segment -> Sub Segment
     $('#segment_id').change(function() {
