@@ -44,6 +44,8 @@
                                 <span class="badge bg-label-warning">15 to 45 Days</span>
                             @elseif($leadType->likely_purchase == 'above_45_days')
                                 <span class="badge bg-label-danger">Above 45 Days</span>
+                            @elseif($leadType->likely_purchase == 'invalid_enquiry_closed')
+                                <span class="badge bg-label-secondary">Invalid Enquiry (Closed)</span>
                             @else
                                 {{ $leadType->likely_purchase }}
                             @endif

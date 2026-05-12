@@ -13,6 +13,20 @@ use Carbon\Carbon;
 
 class LeadCallController extends Controller
 {
+    private function isTestDriveScheduledResponse(?int $statusSourceId): bool
+    {
+        if (!$statusSourceId) {
+            return false;
+        }
+
+        $response = StatusSource::where('id', $statusSourceId)->value('response');
+        $normalizedResponse = strtolower(trim((string) $response));
+        $normalizedResponse = preg_replace('/[\s_-]+/', ' ', $normalizedResponse ?? '');
+
+        return str_contains($normalizedResponse, 'test drive')
+            && str_contains($normalizedResponse, 'scheduled');
+    }
+
     public function index(Lead $lead)
     {
         $calls = $lead->calls()->with('creator')->orderBy('call_date', 'desc')->get();
@@ -29,12 +43,28 @@ class LeadCallController extends Controller
             'subject' => 'nullable|string|max:255',
             'message' => 'nullable|string',
             'lead_response' => 'nullable|exists:status_sources,id',
+            'test_drive_at' => 'nullable|date|after_or_equal:now',
             'likely_purchase' => 'nullable|exists:lead_types,likely_purchase',
             'next_follow_up_date' => 'nullable|date|after_or_equal:today',
         ]);
 
+        $testDriveAt = $validated['test_drive_at'] ?? null;
+        unset($validated['test_drive_at']);
+
         $validated['created_by'] = Auth::id();
         $call = $lead->calls()->create($validated);
+
+        $isTestDriveScheduled = $this->isTestDriveScheduledResponse(
+            isset($validated['lead_response']) ? (int) $validated['lead_response'] : null
+        );
+        if ($isTestDriveScheduled && empty($validated['test_drive_at'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
+            ], 422);
+        }
+        $lead->test_drive_at = $isTestDriveScheduled ? $testDriveAt : null;
+        $lead->save();
 
         // Sync lead likely_purchase / lead_type from latest follow-up
         $this->syncLeadLikelyPurchase($lead);
@@ -73,11 +103,30 @@ class LeadCallController extends Controller
             'subject' => 'nullable|string|max:255',
             'message' => 'nullable|string',
             'lead_response' => 'nullable|exists:status_sources,id',
+            'test_drive_at' => 'nullable|date|after_or_equal:now',
             'likely_purchase' => 'nullable|exists:lead_types,likely_purchase',
             'next_follow_up_date' => 'nullable|date|after_or_equal:today',
         ]);
 
+        $testDriveAt = $validated['test_drive_at'] ?? null;
+        unset($validated['test_drive_at']);
+
         $call->update($validated);
+
+        $lead = $call->lead;
+        $isTestDriveScheduled = $this->isTestDriveScheduledResponse(
+            isset($validated['lead_response']) ? (int) $validated['lead_response'] : null
+        );
+        if ($isTestDriveScheduled && empty($validated['test_drive_at'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
+            ], 422);
+        }
+        if ($lead) {
+            $lead->test_drive_at = $isTestDriveScheduled ? $testDriveAt : null;
+            $lead->save();
+        }
 
         // Sync lead likely_purchase / lead_type from latest follow-up
         $this->syncLeadLikelyPurchase($call->lead);
@@ -112,10 +161,9 @@ class LeadCallController extends Controller
      */
     protected function syncLeadLikelyPurchase(Lead $lead): void
     {
-        // === 1) Sync likely_purchase / lead_type_id from the latest call that has likely_purchase ===
+        // === 1) Sync likely_purchase / lead_type_id from the latest entered call that has likely_purchase ===
         $latestLikelyPurchaseCall = $lead->calls()
             ->whereNotNull('likely_purchase')
-            ->orderBy('call_date', 'desc')
             ->orderBy('id', 'desc')
             ->first();
 
@@ -129,19 +177,17 @@ class LeadCallController extends Controller
             }
         }
 
-        // === 2) Sync next_follow_up from the latest call that has next_follow_up_date ===
+        // === 2) Sync next_follow_up from the latest entered call that has next_follow_up_date ===
         $latestNextFollowUpCall = $lead->calls()
             ->whereNotNull('next_follow_up_date')
-            ->orderBy('call_date', 'desc')
             ->orderBy('id', 'desc')
             ->first();
 
         $lead->next_follow_up = $latestNextFollowUpCall?->next_follow_up_date;
 
-        // === 3) Sync lead_response / lead_status_id from the latest call that has a response ===
+        // === 3) Sync lead_response / lead_status_id from the latest entered call that has a response ===
         $latestResponseCall = $lead->calls()
             ->whereNotNull('lead_response')
-            ->orderBy('call_date', 'desc')
             ->orderBy('id', 'desc')
             ->first();
 
@@ -150,6 +196,13 @@ class LeadCallController extends Controller
             if ($statusSource) {
                 // Store the selected response on the lead
                 $lead->lead_response_id = $statusSource->id;
+                $normalizedResponse = strtolower(trim((string) $statusSource->response));
+                $normalizedResponse = preg_replace('/[\s_-]+/', ' ', $normalizedResponse ?? '');
+                $isTestDriveScheduled = str_contains($normalizedResponse, 'test drive')
+                    && str_contains($normalizedResponse, 'scheduled');
+                $lead->test_drive_at = $isTestDriveScheduled
+                    ? ($latestResponseCall->test_drive_at ?? $lead->test_drive_at)
+                    : null;
 
                 // Align lead stage (lead_status_id) with the master mapping (e.g., Active / Closed)
                 if ($statusSource->lead_status_id) {
@@ -161,6 +214,8 @@ class LeadCallController extends Controller
                     $lead->status = 'closed';
                 }
             }
+        } else {
+            $lead->test_drive_at = null;
         }
 
         // Persist any changes applied above

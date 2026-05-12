@@ -15,6 +15,7 @@ class LeadCall extends Model
         'subject',
         'message',
         'lead_response',
+        'test_drive_at',
         'likely_purchase',
         'next_follow_up_date',
         'created_by',
@@ -22,6 +23,7 @@ class LeadCall extends Model
 
     protected $casts = [
         'call_date' => 'date',
+        'test_drive_at' => 'datetime',
         'next_follow_up_date' => 'date',
     ];
 

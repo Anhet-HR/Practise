@@ -39,6 +39,7 @@ class LeadMasterSeeder extends Seeder
             ['name' => 'Hot',   'likely_purchase' => 'under_15_days'],
             ['name' => 'Warm',  'likely_purchase' => '15_to_45_days'],
             ['name' => 'Cold',  'likely_purchase' => 'above_45_days'],
+            ['name' => 'Invalid Enquiry (Closed)', 'likely_purchase' => 'invalid_enquiry_closed'],
         ];
 
         foreach ($leadTypes as $type) {

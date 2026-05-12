@@ -35,10 +35,25 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Exception;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Validation\ValidationException;
 
 class LeadController extends Controller
 {
     use AuthorizesRequests;
+
+    private function isTestDriveScheduledResponse(?int $statusSourceId): bool
+    {
+        if (!$statusSourceId) {
+            return false;
+        }
+
+        $response = StatusSource::where('id', $statusSourceId)->value('response');
+        $normalizedResponse = strtolower(trim((string) $response));
+        $normalizedResponse = preg_replace('/[\s_-]+/', ' ', $normalizedResponse ?? '');
+
+        return str_contains($normalizedResponse, 'test drive')
+            && str_contains($normalizedResponse, 'scheduled');
+    }
 
     private function getScopedCompaniesForUser(User $user)
     {
@@ -109,6 +124,9 @@ class LeadController extends Controller
             }
         }
 
+        // Show only active leads in Lead List.
+        $query->where('status', 'active');
+
         // Exclude duplicate leads
         $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
         if ($duplicateStatusId) {
@@ -139,12 +157,125 @@ class LeadController extends Controller
             $query->where('lead_source_id', $request->lead_source_id);
         }
 
-        $leads = $query->orderByDesc('id')->paginate(25)->withPath(route('leads.index'));
+        if ($request->filled('lead_response_id')) {
+            $query->where('lead_response_id', $request->lead_response_id);
+        }
+
+        $leads = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withPath(route('leads.index'));
 
         return response()->json([
             'success'    => true,
             'html'       => view('lead.partials.table-rows', compact('leads'))->render(),
             'pagination' => view('lead.partials.pagination', compact('leads'))->render(),
+        ]);
+    }
+
+    /**
+     * Export leads as CSV (superadmin only).
+     */
+    public function export(Request $request)
+    {
+        $authUser = Auth::user();
+        abort_unless($authUser && $authUser->hasRole('superadmin'), 403);
+
+        $query = Lead::with([
+            'leadType',
+            'leadSource',
+            'leadResponse',
+            'company',
+            'teleCallers',
+            'salesConsultants',
+        ]);
+
+        // Keep export aligned with current lead list behavior.
+        $query->where('status', 'active');
+
+        $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
+        if ($duplicateStatusId) {
+            $query->where(function ($q) use ($duplicateStatusId) {
+                $q->whereNull('lead_status_id')->orWhere('lead_status_id', '!=', $duplicateStatusId);
+            });
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%")
+                    ->orWhere('mobile_no', 'like', "%{$search}%")
+                    ->orWhere('city', 'like', "%{$search}%")
+                    ->orWhereHas('leadType', fn($r) => $r->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('leadSource', fn($r) => $r->where('campaign', 'like', "%{$search}%"))
+                    ->orWhereHas('company', fn($r) => $r->where('name', 'like', "%{$search}%"));
+            });
+        }
+
+        if ($request->filled('lead_type_id')) {
+            $query->where('lead_type_id', $request->lead_type_id);
+        }
+
+        if ($request->filled('lead_source_id')) {
+            $query->where('lead_source_id', $request->lead_source_id);
+        }
+
+        if ($request->filled('lead_response_id')) {
+            $query->where('lead_response_id', $request->lead_response_id);
+        }
+
+        $leads = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        $fileName = 'leads_export_' . now()->format('Ymd_His') . '.csv';
+
+        return response()->streamDownload(function () use ($leads) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'ID',
+                'Date',
+                'Name',
+                'Mobile',
+                'Lead Type',
+                'Lead Source',
+                'Lead Response',
+                'Company',
+                'City',
+                'Next Follow Up',
+                'Tele-caller',
+                'Sales Consultant',
+                'Status',
+            ]);
+
+            foreach ($leads as $lead) {
+                $teleCaller = optional($lead->teleCallers->first())->name;
+                $salesConsultant = optional($lead->salesConsultants->first())->name;
+
+                fputcsv($handle, [
+                    $lead->id,
+                    optional($lead->created_at)->format('Y-m-d H:i:s'),
+                    trim(($lead->first_name ?? '') . ' ' . ($lead->last_name ?? '')),
+                    $lead->mobile_no,
+                    optional($lead->leadType)->name,
+                    optional($lead->leadSource)->campaign,
+                    optional($lead->leadResponse)->response,
+                    optional($lead->company)->name,
+                    $lead->city,
+                    optional($lead->next_follow_up)->format('Y-m-d'),
+                    $teleCaller,
+                    $salesConsultant,
+                    $lead->status,
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, [
+            'Content-Type' => 'text/csv',
         ]);
     }
 
@@ -254,8 +385,9 @@ class LeadController extends Controller
                 'exchange_manufacture_year' => 'nullable|integer|min:1900|max:' . (date('Y') + 1),
                 'exchange_kms' => 'nullable|string|max:255',
                 'exchange_no_of_owners' => 'nullable|integer|min:0',
-                'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
+                'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days,invalid_enquiry_closed',
                 'lead_response_id' => 'nullable|exists:status_sources,id',
+                'test_drive_at' => 'nullable|date|after_or_equal:now',
                 'next_follow_up' => 'nullable|date|after_or_equal:today',
 
                 // Page 5 - Assignment
@@ -264,6 +396,20 @@ class LeadController extends Controller
                 'additional_comments' => 'nullable|string',
                 'status' => 'required|in:active,inactive,closed',
             ]);
+
+            $isTestDriveScheduled = $this->isTestDriveScheduledResponse(
+                isset($validated['lead_response_id']) ? (int) $validated['lead_response_id'] : null
+            );
+
+            if ($isTestDriveScheduled && empty($validated['test_drive_at'])) {
+                throw ValidationException::withMessages([
+                    'test_drive_at' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
+                ]);
+            }
+
+            if (!$isTestDriveScheduled) {
+                $validated['test_drive_at'] = null;
+            }
 
             DB::beginTransaction();
 
@@ -335,6 +481,9 @@ class LeadController extends Controller
 
             return redirect()->route('leads.index')
                 ->with('success', 'Lead created successfully.');
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Error creating lead: ' . $e->getMessage());
@@ -502,8 +651,9 @@ class LeadController extends Controller
                 'exchange_manufacture_year' => 'nullable|integer|min:1900|max:' . (date('Y') + 1),
                 'exchange_kms' => 'nullable|string|max:255',
                 'exchange_no_of_owners' => 'nullable|integer|min:0',
-                'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days',
+                'likely_purchase' => 'nullable|in:under_15_days,15_to_45_days,above_45_days,invalid_enquiry_closed',
                 'lead_response_id' => 'nullable|exists:status_sources,id',
+                'test_drive_at' => 'nullable|date|after_or_equal:now',
                 'next_follow_up' => 'nullable|date|after_or_equal:today',
 
                 // Page 5 - Assignment
@@ -512,6 +662,20 @@ class LeadController extends Controller
                 'additional_comments' => 'nullable|string',
                 'status' => 'required|in:active,inactive,closed',
             ]);
+
+            $isTestDriveScheduled = $this->isTestDriveScheduledResponse(
+                isset($validated['lead_response_id']) ? (int) $validated['lead_response_id'] : null
+            );
+
+            if ($isTestDriveScheduled && empty($validated['test_drive_at'])) {
+                throw ValidationException::withMessages([
+                    'test_drive_at' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
+                ]);
+            }
+
+            if (!$isTestDriveScheduled) {
+                $validated['test_drive_at'] = null;
+            }
 
             DB::beginTransaction();
 
@@ -544,6 +708,9 @@ class LeadController extends Controller
 
             return redirect()->route('leads.show', $lead)
                 ->with('success', 'Lead updated successfully.');
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Error updating lead: ' . $e->getMessage());
@@ -1573,8 +1740,8 @@ class LeadController extends Controller
 
         $callback = function () {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['enquiry_type', 'lead_source', 'first_name', 'last_name', 'mobile_no', 'email', 'city', 'vehicle_model']);
-            fputcsv($handle, ['Digital', 'Car Dekho', 'John', 'Doe', '9876543210', 'john@example.com', 'Chennai', 'Scorpio-N']);
+            fputcsv($handle, ['enquiry_type', 'lead_source', 'first_name', 'last_name', 'mobile_no', 'email', 'city', 'vehicle_model', 'lead_date']);
+            fputcsv($handle, ['Digital', 'Car Dekho', 'John', 'Doe', '9876543210', 'john@example.com', 'Chennai', 'Scorpio-N', '2026-01-15']);
             fclose($handle);
         };
 

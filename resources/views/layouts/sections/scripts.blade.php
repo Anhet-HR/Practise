@@ -15,6 +15,7 @@
 <!-- END: Pricing Modal JS-->
 <!-- BEGIN: Page JS-->
 @yield('page-script')
+@stack('page-scripts')
 <!-- END: Page JS-->
 
 <!-- app JS -->
