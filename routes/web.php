@@ -868,13 +868,13 @@ Route::middleware(['auth'])->group(function () {
 
   // ========== REPORTS ==========
   Route::prefix('reports')->name('reports.')->group(function () {
-    Route::get('/', [ReportController::class, 'index'])->name('index')->middleware('permission:reports:view');
-    Route::get('/lead-summary', [ReportController::class, 'leadSummary'])->name('lead-summary')->middleware('permission:reports:view');
-    Route::get('/follow-up', [ReportController::class, 'followUp'])->name('follow-up')->middleware('permission:reports:view');
-    Route::get('/employee-performance', [ReportController::class, 'employeePerformance'])->name('employee-performance')->middleware('permission:reports:view');
-    Route::get('/vehicle-interest', [ReportController::class, 'vehicleInterest'])->name('vehicle-interest')->middleware('permission:reports:view');
-    Route::get('/lead-source', [ReportController::class, 'leadSource'])->name('lead-source')->middleware('permission:reports:view');
-    Route::get('/location-wise', [ReportController::class, 'locationWise'])->name('location-wise')->middleware('permission:reports:view');
-    Route::get('/likely-purchase', [ReportController::class, 'likelyPurchase'])->name('likely-purchase')->middleware('permission:reports:view');
+    Route::get('/', [ReportController::class, 'index'])->name('index')->middleware('permission:reports:index');
+    Route::get('/lead-summary', [ReportController::class, 'leadSummary'])->name('lead-summary')->middleware('permission:reports:lead-summary');
+    Route::get('/follow-up', [ReportController::class, 'followUp'])->name('follow-up')->middleware('permission:reports:follow-up');
+    Route::get('/employee-performance', [ReportController::class, 'employeePerformance'])->name('employee-performance')->middleware('permission:reports:employee-performance');
+    Route::get('/vehicle-interest', [ReportController::class, 'vehicleInterest'])->name('vehicle-interest')->middleware('permission:reports:vehicle-interest');
+    Route::get('/lead-source', [ReportController::class, 'leadSource'])->name('lead-source')->middleware('permission:reports:lead-source');
+    Route::get('/location-wise', [ReportController::class, 'locationWise'])->name('location-wise')->middleware('permission:reports:location-wise');
+    Route::get('/likely-purchase', [ReportController::class, 'likelyPurchase'])->name('likely-purchase')->middleware('permission:reports:likely-purchase');
   });
 });

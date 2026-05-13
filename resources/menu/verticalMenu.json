@@ -170,56 +170,56 @@
           "url": "/reports",
           "name": "All Reports",
           "slug": "reports.index",
-          "permission": "reports:view",
+          "permission": "reports:index",
           "icon": "menu-icon icon-base bx bx-grid-alt"
         },
         {
           "url": "/reports/lead-summary",
           "name": "Lead Summary",
           "slug": "reports.lead-summary",
-          "permission": "reports:view",
+          "permission": "reports:lead-summary",
           "icon": "menu-icon icon-base bx bx-bar-chart-alt-2"
         },
         {
           "url": "/reports/follow-up",
           "name": "Follow-up Due",
           "slug": "reports.follow-up",
-          "permission": "reports:view",
+          "permission": "reports:follow-up",
           "icon": "menu-icon icon-base bx bx-calendar-check"
         },
         {
           "url": "/reports/employee-performance",
           "name": "Employee Performance",
           "slug": "reports.employee-performance",
-          "permission": "reports:view",
+          "permission": "reports:employee-performance",
           "icon": "menu-icon icon-base bx bx-user-check"
         },
         {
           "url": "/reports/vehicle-interest",
           "name": "Vehicle Interest",
           "slug": "reports.vehicle-interest",
-          "permission": "reports:view",
+          "permission": "reports:vehicle-interest",
           "icon": "menu-icon icon-base bx bx-car"
         },
         {
           "url": "/reports/lead-source",
           "name": "Lead Source",
           "slug": "reports.lead-source",
-          "permission": "reports:view",
+          "permission": "reports:lead-source",
           "icon": "menu-icon icon-base bx bx-radar"
         },
         {
           "url": "/reports/location-wise",
           "name": "Location-wise",
           "slug": "reports.location-wise",
-          "permission": "reports:view",
+          "permission": "reports:location-wise",
           "icon": "menu-icon icon-base bx bx-map-pin"
         },
         {
           "url": "/reports/likely-purchase",
           "name": "Likely Purchase",
           "slug": "reports.likely-purchase",
-          "permission": "reports:view",
+          "permission": "reports:likely-purchase",
           "icon": "menu-icon icon-base bx bx-trending-up"
         }
       ]

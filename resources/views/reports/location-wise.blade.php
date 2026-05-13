@@ -13,9 +13,15 @@
 @section('content')
 <div class="d-flex align-items-center justify-content-between py-3 breadcrumb-wrapper mb-4">
     <h4 class="mb-0">Dealer Location-wise Report</h4>
+    @can('reports:index')
     <a href="{{ route('reports.index') }}" class="btn btn-outline-secondary btn-sm">
         <i class="bx bx-arrow-back me-1"></i> All Reports
     </a>
+    @else
+    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm">
+        <i class="bx bx-arrow-back me-1"></i> Back
+    </a>
+    @endcan
 </div>
 
 {{-- Filters --}}

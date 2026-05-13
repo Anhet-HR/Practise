@@ -61,7 +61,14 @@
           $hasVisibleChild = false;
           if (isset($menu->submenu) && is_array($menu->submenu)) {
               foreach ($menu->submenu as $child) {
-                  $childPerm = isset($child->slug) && !empty($child->slug) ? $child->slug . ':view' : null;
+                  $childPerm = null;
+                  if (isset($child->permission) && !empty($child->permission)) {
+                      $childPerm = $child->permission;
+                  } elseif (isset($child->slug) && !empty($child->slug)) {
+                      $childPerm = is_array($child->slug)
+                          ? null
+                          : ($child->slug . ':view');
+                  }
                   if (
                       !$childPerm ||
                       (auth()->check() && (auth()->user()->hasRole('superadmin') || auth()->user()->can($childPerm)))

@@ -158,6 +158,14 @@
                     @endforeach
                 </select>
             </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="filterDateFrom">Date from</label>
+                <input type="date" id="filterDateFrom" class="form-control" title="Filter by lead date (same as DATE column)">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="filterDateTo">Date to</label>
+                <input type="date" id="filterDateTo" class="form-control" title="Filter by lead date (same as DATE column)">
+            </div>
             <div class="col-12 col-md-auto d-flex align-items-end">
                 <div class="d-flex gap-2">
                     <button type="button" id="applyFilters" class="btn btn-primary" title="Filter">
@@ -326,6 +334,8 @@ function initializePage() {
             lead_type_id:    $('#filterType').val(),
             lead_source_id:  $('#filterSource').val(),
             lead_response_id: $('#filterLeadResponse').val(),
+            date_from:       $('#filterDateFrom').val(),
+            date_to:         $('#filterDateTo').val(),
             page:            page
         };
 
@@ -378,11 +388,15 @@ function initializePage() {
             const leadTypeId = $('#filterType').val();
             const leadSourceId = $('#filterSource').val();
             const leadResponseId = $('#filterLeadResponse').val();
+            const dateFrom = $('#filterDateFrom').val();
+            const dateTo = $('#filterDateTo').val();
 
             if (search) params.append('search', search);
             if (leadTypeId) params.append('lead_type_id', leadTypeId);
             if (leadSourceId) params.append('lead_source_id', leadSourceId);
             if (leadResponseId) params.append('lead_response_id', leadResponseId);
+            if (dateFrom) params.append('date_from', dateFrom);
+            if (dateTo) params.append('date_to', dateTo);
 
             const baseUrl = '{{ route("leads.export") }}';
             const query = params.toString();
@@ -396,6 +410,7 @@ function initializePage() {
         $('#resetFilters').on('click', function () {
             $('#searchInput').val('');
             $('#filterType, #filterSource, #filterLeadResponse').val('');
+            $('#filterDateFrom, #filterDateTo').val('');
             loadLeads(1);
         });
 

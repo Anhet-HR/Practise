@@ -157,19 +157,30 @@ class RolesPermissionSeeder extends Seeder
       'leads:tags:delete',
       'leads:duplicates:view',
 
-      // Reports
-      'reports:view',
+      // Reports (hub + one permission per report)
+      'reports:index',
+      'reports:lead-summary',
+      'reports:follow-up',
+      'reports:employee-performance',
+      'reports:vehicle-interest',
+      'reports:lead-source',
+      'reports:location-wise',
+      'reports:likely-purchase',
     ];
 
     /**
      * 🔹 Step 2: Create permissions
      */
+    dd($permissions);
     foreach ($permissions as $permission) {
       Permission::firstOrCreate([
         'name' => $permission,
         'guard_name' => $guard
       ]);
     }
+
+    // Removed in favour of granular report permissions (see reports:* above).
+    Permission::where('name', 'reports:view')->where('guard_name', $guard)->delete();
 
     /**
      * 🔹 Step 3: Create roles
@@ -297,7 +308,14 @@ class RolesPermissionSeeder extends Seeder
       'leads:tags:view',
       'leads:tags:create',
       'leads:tags:delete',
-      'reports:view',
+      'reports:index',
+      'reports:lead-summary',
+      'reports:follow-up',
+      'reports:employee-performance',
+      'reports:vehicle-interest',
+      'reports:lead-source',
+      'reports:location-wise',
+      'reports:likely-purchase',
     ]);
 
     // Manager → Lead management, employee view, companies/locations view, master data view
@@ -345,7 +363,14 @@ class RolesPermissionSeeder extends Seeder
       'leads:tags:create',
       'leads:tags:delete',
       'leads:duplicates:view',
-      'reports:view',
+      'reports:index',
+      'reports:lead-summary',
+      'reports:follow-up',
+      'reports:employee-performance',
+      'reports:vehicle-interest',
+      'reports:lead-source',
+      'reports:location-wise',
+      'reports:likely-purchase',
     ]);
 
     // Sales Consultant → Full lead management (own leads), no assign, no employee edit, master data view

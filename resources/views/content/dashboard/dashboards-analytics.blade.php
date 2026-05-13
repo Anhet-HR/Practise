@@ -163,9 +163,11 @@
     <div class="card">
       <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="card-title m-0">Today's Follow-ups</h5>
+        @can('reports:follow-up')
         <a href="{{ route('reports.follow-up', ['period' => 'today']) }}" class="btn btn-sm btn-outline-primary">
           View All
         </a>
+        @endcan
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">

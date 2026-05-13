@@ -68,6 +68,19 @@ class LeadController extends Controller
 
         return Company::active()->where('id', $companyId)->get();
     }
+
+    /**
+     * Accept YYYY-MM-DD only for lead list date filters (matches DATE column / import lead_date).
+     */
+    private function normalizeLeadListDateInput(mixed $value): ?string
+    {
+        if (!is_string($value) || $value === '') {
+            return null;
+        }
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : null;
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -161,6 +174,18 @@ class LeadController extends Controller
             $query->where('lead_response_id', $request->lead_response_id);
         }
 
+        $dateFrom = $this->normalizeLeadListDateInput($request->input('date_from'));
+        $dateTo = $this->normalizeLeadListDateInput($request->input('date_to'));
+        if ($dateFrom && $dateTo && strcmp($dateFrom, $dateTo) > 0) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+        if ($dateFrom) {
+            $query->whereDate('created_at', '>=', $dateFrom);
+        }
+        if ($dateTo) {
+            $query->whereDate('created_at', '<=', $dateTo);
+        }
+
         $leads = $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -224,6 +249,18 @@ class LeadController extends Controller
 
         if ($request->filled('lead_response_id')) {
             $query->where('lead_response_id', $request->lead_response_id);
+        }
+
+        $dateFrom = $this->normalizeLeadListDateInput($request->input('date_from'));
+        $dateTo = $this->normalizeLeadListDateInput($request->input('date_to'));
+        if ($dateFrom && $dateTo && strcmp($dateFrom, $dateTo) > 0) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+        if ($dateFrom) {
+            $query->whereDate('created_at', '>=', $dateFrom);
+        }
+        if ($dateTo) {
+            $query->whereDate('created_at', '<=', $dateTo);
         }
 
         $leads = $query

@@ -8,6 +8,7 @@
 </h4>
 
 <div class="row g-4">
+    @can('reports:lead-summary')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.lead-summary') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -25,7 +26,9 @@
             </div>
         </a>
     </div>
+    @endcan
 
+    @can('reports:follow-up')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.follow-up') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -43,7 +46,9 @@
             </div>
         </a>
     </div>
+    @endcan
 
+    @can('reports:employee-performance')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.employee-performance') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -61,7 +66,9 @@
             </div>
         </a>
     </div>
+    @endcan
 
+    @can('reports:vehicle-interest')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.vehicle-interest') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -79,7 +86,9 @@
             </div>
         </a>
     </div>
+    @endcan
 
+    @can('reports:lead-source')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.lead-source') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -97,7 +106,9 @@
             </div>
         </a>
     </div>
+    @endcan
 
+    @can('reports:location-wise')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.location-wise') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -115,7 +126,9 @@
             </div>
         </a>
     </div>
+    @endcan
 
+    @can('reports:likely-purchase')
     <div class="col-md-6 col-lg-4">
         <a href="{{ route('reports.likely-purchase') }}" class="text-decoration-none">
             <div class="card h-100 border-0 shadow-sm report-card">
@@ -133,7 +146,24 @@
             </div>
         </a>
     </div>
+    @endcan
 </div>
+
+@cannot('reports:lead-summary')
+    @cannot('reports:follow-up')
+        @cannot('reports:employee-performance')
+            @cannot('reports:vehicle-interest')
+                @cannot('reports:lead-source')
+                    @cannot('reports:location-wise')
+                        @cannot('reports:likely-purchase')
+                            <p class="text-muted">You do not have access to any reports. Contact an administrator if you need access.</p>
+                        @endcannot
+                    @endcannot
+                @endcannot
+            @endcannot
+        @endcannot
+    @endcannot
+@endcannot
 
 @push('styles')
 <style>
