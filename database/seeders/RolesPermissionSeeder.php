@@ -171,7 +171,6 @@ class RolesPermissionSeeder extends Seeder
     /**
      * 🔹 Step 2: Create permissions
      */
-    dd($permissions);
     foreach ($permissions as $permission) {
       Permission::firstOrCreate([
         'name' => $permission,
