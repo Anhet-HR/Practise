@@ -99,7 +99,7 @@ class ProcessLeadImport implements ShouldQueue
             if (count($trimmed) === 0) {
                 continue;
             }
-            $header = array_map('trim', $header);
+            $header = $this->normalizeLeadImportHeaderRow($header);
             break;
         }
 
@@ -275,6 +275,33 @@ class ProcessLeadImport implements ShouldQueue
                 fclose($handle);
             }
         }
+    }
+
+    /**
+     * Trim cells, strip UTF-8 BOM from the first column, and drop trailing empty columns
+     * so exports from Excel and "UTF-8 with BOM" still match the expected template header.
+     *
+     * @param  array<int, string|null>  $header
+     * @return array<int, string>
+     */
+    private function normalizeLeadImportHeaderRow(array $header): array
+    {
+        $header = array_map(static fn ($v) => trim((string) $v), $header);
+
+        if ($header !== [] && ($header[0] ?? '') !== '') {
+            $first = $header[0];
+            if (str_starts_with($first, "\xEF\xBB\xBF")) {
+                $first = substr($first, 3);
+            }
+            $first = preg_replace('/^\x{FEFF}/u', '', $first) ?? $first;
+            $header[0] = trim($first);
+        }
+
+        while ($header !== [] && ($header[array_key_last($header)] ?? '') === '') {
+            array_pop($header);
+        }
+
+        return array_values($header);
     }
 
     private function log(string $level, string $message, array $data = []): void
