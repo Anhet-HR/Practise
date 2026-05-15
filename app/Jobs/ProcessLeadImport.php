@@ -222,16 +222,16 @@ class ProcessLeadImport implements ShouldQueue
             }
 
             // Duplicate check by mobile_no
-            // if (Lead::where('mobile_no', $data['mobile_no'])->exists()) {
-            //     $duplicates++;
-            //     $this->log('warning', 'Skipped duplicate lead during import', [
-            //         'event' => 'row_duplicate',
-            //         'row_number' => $rowNumber,
-            //         'row' => $data,
-            //         'errors' => ["A lead with mobile number '{$data['mobile_no']}' already exists. Row skipped."],
-            //     ]);
-            //     continue;
-            // }
+            if (Lead::where('mobile_no', $data['mobile_no'])->exists()) {
+                $duplicates++;
+                $this->log('warning', 'Skipped duplicate lead during import', [
+                    'event' => 'row_duplicate',
+                    'row_number' => $rowNumber,
+                    'row' => $data,
+                    'errors' => ["A lead with mobile number '{$data['mobile_no']}' already exists. Row skipped."],
+                ]);
+                continue;
+            }
 
             $leadDate = Carbon::parse($data['lead_date'])->startOfDay();
 
