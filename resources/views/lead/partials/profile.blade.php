@@ -71,7 +71,13 @@
             </tr>
             <tr>
                 <td class="fw-bold">Lead Stage:</td>
-                <td>{{ $lead->leadStatus->name ?? '-' }}</td>
+                <td>
+                    @if($lead->leadStatus)
+                        <span class="badge bg-label-primary">{{ $lead->leadStatus->name }}</span>
+                    @else
+                        <span class="text-muted">-</span>
+                    @endif
+                </td>
             </tr>
             <tr>
                 <td class="fw-bold">Lead Response:</td>

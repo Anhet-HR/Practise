@@ -111,7 +111,6 @@ class LeadController extends Controller
         $query = Lead::with([
             'leadType',
             'leadSource',
-            'leadStatus',
             'teleCallers',
             'salesConsultants',
             'company',
@@ -137,8 +136,8 @@ class LeadController extends Controller
             }
         }
 
-        // Show only active leads in Lead List.
-        $query->where('status', 'active');
+        // All record statuses shown; active rows sort first, then by recency.
+        $table = (new Lead)->getTable();
 
         // Exclude duplicate leads
         $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
@@ -187,8 +186,9 @@ class LeadController extends Controller
         }
 
         $leads = $query
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderByRaw("CASE WHEN {$table}.status = ? THEN 0 ELSE 1 END", ['active'])
+            ->orderByDesc("{$table}.created_at")
+            ->orderByDesc("{$table}.id")
             ->paginate(25)
             ->withPath(route('leads.index'));
 
@@ -216,9 +216,9 @@ class LeadController extends Controller
             'salesConsultants',
         ]);
 
-        // Keep export aligned with current lead list behavior.
-        $query->where('status', 'active');
+        $exportTable = (new Lead)->getTable();
 
+        // Same scope as lead list: all statuses; active first.
         $duplicateStatusId = LeadStatus::where('name', 'duplicate')->value('id');
         if ($duplicateStatusId) {
             $query->where(function ($q) use ($duplicateStatusId) {
@@ -264,8 +264,9 @@ class LeadController extends Controller
         }
 
         $leads = $query
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderByRaw("CASE WHEN {$exportTable}.status = ? THEN 0 ELSE 1 END", ['active'])
+            ->orderByDesc("{$exportTable}.created_at")
+            ->orderByDesc("{$exportTable}.id")
             ->get();
 
         $fileName = 'leads_export_' . now()->format('Ymd_His') . '.csv';
@@ -292,6 +293,11 @@ class LeadController extends Controller
             foreach ($leads as $lead) {
                 $teleCaller = optional($lead->teleCallers->first())->name;
                 $salesConsultant = optional($lead->salesConsultants->first())->name;
+                $statusLabel = match ($lead->status ?? 'active') {
+                    'closed' => 'Closed',
+                    'active' => 'Active',
+                    default => 'Draft',
+                };
 
                 fputcsv($handle, [
                     $lead->id,
@@ -306,7 +312,7 @@ class LeadController extends Controller
                     optional($lead->next_follow_up)->format('Y-m-d'),
                     $teleCaller,
                     $salesConsultant,
-                    $lead->status,
+                    $statusLabel,
                 ]);
             }
 

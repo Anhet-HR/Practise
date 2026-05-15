@@ -62,13 +62,7 @@
         {{ $sc ? $sc->name : 'Not set' }}
     </td>
     <td>
-        @if($lead->status === 'closed')
-            <span class="badge bg-label-danger">Closed</span>
-        @elseif($lead->status === 'active')
-            <span class="badge bg-success">Active</span>
-        @else
-            <span class="badge bg-warning text-dark">Draft</span>
-        @endif
+        @include('lead.partials.record-status-badge', ['lead' => $lead])
     </td>
     <td>@include('lead.partials.table-row-actions', ['lead' => $lead])</td>
 </tr>

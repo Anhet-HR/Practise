@@ -31,17 +31,13 @@
                     @if($lead->leadSource)
                         <span class="badge bg-label-info">{{ $lead->leadSource->campaign }}</span>
                     @endif
-                    @php
-                        // Record-level status: active = Active, inactive = Draft, closed = Closed
-                        $recordStatus = $lead->status ?? 'active';
-                    @endphp
-                    @if($recordStatus === 'closed')
-                        <span class="badge bg-label-danger">Closed</span>
-                    @elseif($recordStatus === 'active')
-                        <span class="badge bg-label-success">Active</span>
+                    {{-- Pipeline lead stage (same column as lead list "LEAD STAGE") --}}
+                    @if($lead->leadStatus)
+                        <span class="badge bg-label-primary" title="Lead stage">{{ $lead->leadStatus->name }}</span>
                     @else
-                        <span class="badge bg-label-warning text-dark">Draft</span>
+                        <span class="text-muted" title="Lead stage">-</span>
                     @endif
+                    @include('lead.partials.record-status-badge', ['lead' => $lead])
                 </div>
             </div>
             <div class="d-flex gap-2">
