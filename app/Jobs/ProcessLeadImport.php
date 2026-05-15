@@ -16,6 +16,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Throwable;
 
 class ProcessLeadImport implements ShouldQueue
@@ -81,6 +82,9 @@ class ProcessLeadImport implements ShouldQueue
             return;
         }
 
+        $delimiter = $this->detectLeadImportCsvDelimiter($handle);
+        rewind($handle);
+
         $expectedHeader = [
             'enquiry_type',
             'lead_source',
@@ -94,7 +98,7 @@ class ProcessLeadImport implements ShouldQueue
         ];
 
         $header = null;
-        while (($header = fgetcsv($handle, 0, ',')) !== false) {
+        while (($header = fgetcsv($handle, 0, $delimiter)) !== false) {
             $trimmed = array_filter(array_map('trim', $header), fn($v) => $v !== '');
             if (count($trimmed) === 0) {
                 continue;
@@ -120,7 +124,9 @@ class ProcessLeadImport implements ShouldQueue
             $this->log('error', 'Header mismatch. Please use the provided sample CSV template.', [
                 'event' => 'header_mismatch',
                 'path' => $this->path,
+                'delimiter' => $delimiter,
                 'received_header' => $header,
+                'received_header_lengths' => array_map(static fn ($h) => strlen((string) $h), $header),
                 'expected_header' => $expectedHeader,
             ]);
             $this->markFailed('Header mismatch. Please use the provided sample CSV template.');
@@ -129,7 +135,7 @@ class ProcessLeadImport implements ShouldQueue
 
         $rowNumber = 1;
 
-        while (($row = fgetcsv($handle, 0, ',')) !== false) {
+        while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
             $rowNumber++;
 
             if ($row === [null] || count(array_filter($row, fn($v) => trim((string) $v) !== '')) === 0) {
@@ -143,6 +149,11 @@ class ProcessLeadImport implements ShouldQueue
             $row = array_slice($row, 0, count($expectedHeader));
             $data = array_combine($expectedHeader, $row);
             $data = array_map(fn($v) => is_string($v) ? trim($v) : $v, $data);
+            foreach (['enquiry_type', 'lead_source', 'first_name', 'last_name', 'email', 'city', 'vehicle_model'] as $squishField) {
+                if (isset($data[$squishField]) && is_string($data[$squishField])) {
+                    $data[$squishField] = Str::squish($data[$squishField]);
+                }
+            }
 
             $validator = Validator::make($data, [
                 'enquiry_type' => 'required|string|max:255',
@@ -211,16 +222,16 @@ class ProcessLeadImport implements ShouldQueue
             }
 
             // Duplicate check by mobile_no
-            if (Lead::where('mobile_no', $data['mobile_no'])->exists()) {
-                $duplicates++;
-                $this->log('warning', 'Skipped duplicate lead during import', [
-                    'event' => 'row_duplicate',
-                    'row_number' => $rowNumber,
-                    'row' => $data,
-                    'errors' => ["A lead with mobile number '{$data['mobile_no']}' already exists. Row skipped."],
-                ]);
-                continue;
-            }
+            // if (Lead::where('mobile_no', $data['mobile_no'])->exists()) {
+            //     $duplicates++;
+            //     $this->log('warning', 'Skipped duplicate lead during import', [
+            //         'event' => 'row_duplicate',
+            //         'row_number' => $rowNumber,
+            //         'row' => $data,
+            //         'errors' => ["A lead with mobile number '{$data['mobile_no']}' already exists. Row skipped."],
+            //     ]);
+            //     continue;
+            // }
 
             $leadDate = Carbon::parse($data['lead_date'])->startOfDay();
 
@@ -257,6 +268,7 @@ class ProcessLeadImport implements ShouldQueue
 
         $this->log('info', $message, [
             'event' => 'import_completed',
+            'delimiter' => $delimiter,
             'inserted' => $inserted,
             'duplicates' => $duplicates,
             'invalid' => $invalid,
@@ -275,6 +287,26 @@ class ProcessLeadImport implements ShouldQueue
                 fclose($handle);
             }
         }
+    }
+
+    /**
+     * Prefer comma; if the first non-empty line has more semicolons than commas (common Excel EU export), use ';'.
+     *
+     * @param  resource  $handle
+     */
+    private function detectLeadImportCsvDelimiter($handle): string
+    {
+        while (($line = fgets($handle)) !== false) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $semicolons = substr_count($line, ';');
+            $commas = substr_count($line, ',');
+
+            return $semicolons > $commas ? ';' : ',';
+        }
+
+        return ',';
     }
 
     /**
