@@ -41,6 +41,33 @@ class LeadController extends Controller
 {
     use AuthorizesRequests;
 
+    /**
+     * Set lead_status_id and record status from the selected lead response master (status_sources),
+     * consistent with {@see \App\Http\Controllers\Lead\LeadCallController::syncLeadLikelyPurchase()}.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function applyLeadResponseMasterMapping(array &$validated): void
+    {
+        $responseId = isset($validated['lead_response_id']) ? (int) $validated['lead_response_id'] : null;
+        if (!$responseId) {
+            return;
+        }
+
+        $statusSource = StatusSource::with('leadStatus')->find($responseId);
+        if (!$statusSource) {
+            return;
+        }
+
+        if ($statusSource->lead_status_id) {
+            $validated['lead_status_id'] = $statusSource->lead_status_id;
+        }
+
+        if ($statusSource->leadStatus && strtolower((string) $statusSource->leadStatus->name) === 'closed') {
+            $validated['status'] = 'closed';
+        }
+    }
+
     private function isTestDriveScheduledResponse(?int $statusSourceId): bool
     {
         if (!$statusSourceId) {
@@ -454,6 +481,8 @@ class LeadController extends Controller
                 $validated['test_drive_at'] = null;
             }
 
+            $this->applyLeadResponseMasterMapping($validated);
+
             DB::beginTransaction();
 
             $validated['created_by'] = Auth::id();
@@ -719,6 +748,8 @@ class LeadController extends Controller
             if (!$isTestDriveScheduled) {
                 $validated['test_drive_at'] = null;
             }
+
+            $this->applyLeadResponseMasterMapping($validated);
 
             DB::beginTransaction();
 
