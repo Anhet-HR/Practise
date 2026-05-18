@@ -97,6 +97,10 @@
                 <td>{{ $lead->enquiryType->name ?? '-' }}</td>
             </tr>
             <tr>
+                <td class="fw-bold">Test Drive Scheduled:</td>
+                <td>{{ $lead->test_drive_at ? $lead->test_drive_at->format('d/m/Y H:i') : '-' }}</td>
+            </tr>
+            <tr>
                 <td class="fw-bold">Next Follow Up:</td>
                 <td>{{ $lead->next_follow_up ? $lead->next_follow_up->format('d/m/Y') : '-' }}</td>
             </tr>

@@ -27,6 +27,36 @@ class LeadCallController extends Controller
             && str_contains($normalizedResponse, 'scheduled');
     }
 
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{validated: array<string, mixed>, lead_test_drive_at: mixed, error?: string}
+     */
+    private function prepareCallPayload(array $validated): array
+    {
+        $testDriveAt = $validated['test_drive_at'] ?? null;
+        unset($validated['test_drive_at']);
+
+        $leadResponseId = isset($validated['lead_response']) ? (int) $validated['lead_response'] : null;
+        $isTestDriveScheduled = $this->isTestDriveScheduledResponse($leadResponseId);
+
+        if ($isTestDriveScheduled && empty($testDriveAt)) {
+            return [
+                'validated' => $validated,
+                'lead_test_drive_at' => null,
+                'error' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
+            ];
+        }
+
+        if ($isTestDriveScheduled) {
+            $validated['test_drive_at'] = $testDriveAt;
+        }
+
+        return [
+            'validated' => $validated,
+            'lead_test_drive_at' => $isTestDriveScheduled ? $testDriveAt : null,
+        ];
+    }
+
     public function index(Lead $lead)
     {
         $calls = $lead->calls()->with('creator')->orderBy('call_date', 'desc')->get();
@@ -48,22 +78,19 @@ class LeadCallController extends Controller
             'next_follow_up_date' => 'nullable|date|after_or_equal:today',
         ]);
 
-        $testDriveAt = $validated['test_drive_at'] ?? null;
-        unset($validated['test_drive_at']);
+        $prepared = $this->prepareCallPayload($validated);
+        if (isset($prepared['error'])) {
+            return response()->json([
+                'success' => false,
+                'message' => $prepared['error'],
+            ], 422);
+        }
 
+        $validated = $prepared['validated'];
         $validated['created_by'] = Auth::id();
         $call = $lead->calls()->create($validated);
 
-        $isTestDriveScheduled = $this->isTestDriveScheduledResponse(
-            isset($validated['lead_response']) ? (int) $validated['lead_response'] : null
-        );
-        if ($isTestDriveScheduled && empty($validated['test_drive_at'])) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
-            ], 422);
-        }
-        $lead->test_drive_at = $isTestDriveScheduled ? $testDriveAt : null;
+        $lead->test_drive_at = $prepared['lead_test_drive_at'];
         $lead->save();
 
         // Sync lead likely_purchase / lead_type from latest follow-up
@@ -108,23 +135,20 @@ class LeadCallController extends Controller
             'next_follow_up_date' => 'nullable|date|after_or_equal:today',
         ]);
 
-        $testDriveAt = $validated['test_drive_at'] ?? null;
-        unset($validated['test_drive_at']);
+        $prepared = $this->prepareCallPayload($validated);
+        if (isset($prepared['error'])) {
+            return response()->json([
+                'success' => false,
+                'message' => $prepared['error'],
+            ], 422);
+        }
 
+        $validated = $prepared['validated'];
         $call->update($validated);
 
         $lead = $call->lead;
-        $isTestDriveScheduled = $this->isTestDriveScheduledResponse(
-            isset($validated['lead_response']) ? (int) $validated['lead_response'] : null
-        );
-        if ($isTestDriveScheduled && empty($validated['test_drive_at'])) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Test Drive Date & Time is required when Lead Response is Test Drive Scheduled.',
-            ], 422);
-        }
         if ($lead) {
-            $lead->test_drive_at = $isTestDriveScheduled ? $testDriveAt : null;
+            $lead->test_drive_at = $prepared['lead_test_drive_at'];
             $lead->save();
         }
 

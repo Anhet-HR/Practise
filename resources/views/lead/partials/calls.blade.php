@@ -16,6 +16,7 @@
                 <th>Number</th>
                 <th>Type</th>
                 <th>Lead Response</th>
+                <th>Test Drive Scheduled</th>
                 <th>Likely Purchase</th>
                 <th>Next Follow-up</th>
                 <th>Logged By</th>
@@ -42,6 +43,9 @@
                         @else
                             -
                         @endif
+                    </td>
+                    <td>
+                        {{ $call->test_drive_at ? $call->test_drive_at->format('d/m/Y H:i') : '-' }}
                     </td>
                     <td>
                         @if($call->likelyLeadType)
@@ -75,7 +79,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="10" class="text-center text-muted">No follow-ups added</td>
+                    <td colspan="11" class="text-center text-muted">No follow-ups added</td>
                 </tr>
             @endforelse
             </tbody>
