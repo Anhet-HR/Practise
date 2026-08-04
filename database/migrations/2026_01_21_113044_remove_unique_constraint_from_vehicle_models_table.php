@@ -12,8 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('vehicle_models', function (Blueprint $table) {
-            // Remove the unique constraint that was based on company_id (which no longer exists)
-            $table->dropUnique('unique_model_per_company');
+            // Unique constraint 'unique_model_per_company' was already dropped in a previous migration
             
             // Add a simple unique constraint on just the model name
             // Since we now use many-to-many, a model can be associated with multiple companies

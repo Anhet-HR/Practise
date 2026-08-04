@@ -11,8 +11,8 @@
   $childrenId = 'children-of-' . $nodeId . '-' . $level;
 @endphp
 
-<li>
-  <div class="hierarchy-card">
+<li class="{{ $level === 0 ? 'root-node' : '' }}">
+  <div class="hierarchy-card {{ !empty($children) ? 'manager-node' : 'member-node' }}">
     <div class="hierarchy-node-row">
       @if(!empty($children))
         <button type="button" class="toggle-node-btn" data-target="{{ $childrenId }}" title="Expand / Collapse">

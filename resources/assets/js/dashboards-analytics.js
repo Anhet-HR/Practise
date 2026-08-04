@@ -100,12 +100,20 @@ document.addEventListener('DOMContentLoaded', function () {
             size: '68%',
             labels: {
               show: true,
+              name: {
+                show: true,
+                fontSize: '13px',
+                fontFamily,
+                color: legendColor,
+                offsetY: -10
+              },
               value: {
+                show: true,
                 fontSize: '1.125rem',
                 fontFamily,
                 fontWeight: 500,
                 color: headingColor,
-                offsetY: -15,
+                offsetY: 12,
                 formatter: val => parseInt(val)
               },
               total: {
@@ -213,12 +221,20 @@ document.addEventListener('DOMContentLoaded', function () {
             size: '68%',
             labels: {
               show: true,
+              name: {
+                show: true,
+                fontSize: '13px',
+                fontFamily,
+                color: legendColor,
+                offsetY: -10
+              },
               value: {
+                show: true,
                 fontSize: '1.125rem',
                 fontFamily,
                 fontWeight: 500,
                 color: headingColor,
-                offsetY: -15,
+                offsetY: 12,
                 formatter: val => parseInt(val)
               },
               total: {

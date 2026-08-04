@@ -21,7 +21,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        URL::forceScheme('https');
+        if (config('app.env') !== 'local') {
+            URL::forceScheme('https');
+        }
         Paginator::useBootstrapFive();
     }
 }

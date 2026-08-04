@@ -159,6 +159,15 @@
                 </select>
             </div>
             <div class="col-6 col-md-2">
+                <label class="form-label">Enquiry Type</label>
+                <select id="filterEnquiryType" class="form-select">
+                    <option value="">All Enquiry Types</option>
+                    @foreach($enquiryTypes as $type)
+                        <option value="{{ $type->id }}">{{ $type->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
                 <label class="form-label" for="filterDateFrom">Date from</label>
                 <input type="date" id="filterDateFrom" class="form-control" title="Filter by lead date (same as DATE column)">
             </div>
@@ -334,6 +343,7 @@ function initializePage() {
             lead_type_id:    $('#filterType').val(),
             lead_source_id:  $('#filterSource').val(),
             lead_response_id: $('#filterLeadResponse').val(),
+            enquiry_type_id:  $('#filterEnquiryType').val(),
             date_from:       $('#filterDateFrom').val(),
             date_to:         $('#filterDateTo').val(),
             page:            page
@@ -388,6 +398,7 @@ function initializePage() {
             const leadTypeId = $('#filterType').val();
             const leadSourceId = $('#filterSource').val();
             const leadResponseId = $('#filterLeadResponse').val();
+            const enquiryTypeId = $('#filterEnquiryType').val();
             const dateFrom = $('#filterDateFrom').val();
             const dateTo = $('#filterDateTo').val();
 
@@ -395,6 +406,7 @@ function initializePage() {
             if (leadTypeId) params.append('lead_type_id', leadTypeId);
             if (leadSourceId) params.append('lead_source_id', leadSourceId);
             if (leadResponseId) params.append('lead_response_id', leadResponseId);
+            if (enquiryTypeId) params.append('enquiry_type_id', enquiryTypeId);
             if (dateFrom) params.append('date_from', dateFrom);
             if (dateTo) params.append('date_to', dateTo);
 
@@ -409,7 +421,7 @@ function initializePage() {
 
         $('#resetFilters').on('click', function () {
             $('#searchInput').val('');
-            $('#filterType, #filterSource, #filterLeadResponse').val('');
+            $('#filterType, #filterSource, #filterLeadResponse, #filterEnquiryType').val('');
             $('#filterDateFrom, #filterDateTo').val('');
             loadLeads(1);
         });

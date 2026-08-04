@@ -70,6 +70,9 @@
         foreach ($slugs as $slug) {
             // Matches exact route name or any route starting with the slug
             if ($currentRouteName === $slug || str_starts_with($currentRouteName, $slug)) {
+                if ($slug === 'employee' && $currentRouteName === 'employee.hierarchy') {
+                    continue;
+                }
                 $activeClass = 'active';
                 break;
             }
@@ -79,6 +82,9 @@
         if (empty($activeClass) && isset($submenu->submenu)) {
             foreach ($submenu->submenu as $child) {
                 if (isset($child->slug) && ($currentRouteName === $child->slug || str_starts_with($currentRouteName, $child->slug))) {
+                    if ($child->slug === 'employee' && $currentRouteName === 'employee.hierarchy') {
+                        continue;
+                    }
                     $activeClass = 'active open';
                     break;
                 }

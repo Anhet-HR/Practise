@@ -7,51 +7,75 @@
   .hierarchy-tree ul {
     list-style: none;
     margin: 0;
-    padding-left: 1.5rem;
-    border-left: 1px dashed #d9dee3;
+    padding-left: 1.75rem;
+    border-left: 1.5px dashed rgba(28, 28, 31, 0.25);
   }
   .hierarchy-tree li {
-    margin: 0.75rem 0;
+    margin: 1rem 0;
     position: relative;
   }
   .hierarchy-tree li::before {
     content: '';
     position: absolute;
-    top: 1.2rem;
-    left: -1.5rem;
-    width: 1.5rem;
-    border-top: 1px dashed #d9dee3;
+    top: 2.3rem; /* Perfectly centers the connection on the 74px tall cards */
+    left: -1.75rem;
+    width: 1.75rem;
+    border-top: 1.5px dashed rgba(28, 28, 31, 0.25);
+  }
+  /* Remove hanging horizontal lines for root-level nodes */
+  .hierarchy-tree li.root-node::before {
+    display: none !important;
   }
   .hierarchy-root-list {
     border-left: none !important;
     padding-left: 0 !important;
   }
   .hierarchy-card {
-    border: 1px solid #e7e7ff;
-    background: #f7f7ff;
-    border-radius: 0.75rem;
-    padding: 0.7rem 0.9rem;
-    min-width: 300px;
+    border: 1px solid rgba(28, 28, 31, 0.08) !important;
+    background: #ffffff !important;
+    border-radius: 10px !important;
+    padding: 0.8rem 1.1rem !important;
+    min-width: 320px;
     max-width: 560px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04) !important;
+    transition: all 0.25s ease-in-out;
+  }
+  /* Left border highlighting manager roles vs members */
+  .hierarchy-card.manager-node {
+    border-left: 4px solid var(--mahindra-red) !important;
+  }
+  .hierarchy-card.member-node {
+    border-left: 4px solid var(--mahindra-silver-muted) !important;
+  }
+  .hierarchy-card:hover {
+    transform: translateX(4px) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05) !important;
+  }
+  .hierarchy-card.manager-node:hover {
+    border-left-color: var(--mahindra-red-hover) !important;
   }
   .hierarchy-node-row {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.75rem;
   }
   .toggle-node-btn {
-    width: 24px;
-    height: 24px;
-    border: 1px solid #d9dee3;
-    background: #fff;
+    width: 26px;
+    height: 26px;
+    border: 1px solid rgba(28, 28, 31, 0.15) !important;
+    background: #ffffff !important;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--carbon-text-muted) !important;
   }
   .toggle-node-btn:hover {
-    background: #eef0ff;
+    background: var(--mahindra-red) !important;
+    color: #ffffff !important;
+    border-color: var(--mahindra-red) !important;
   }
   .node-meta {
     font-size: 0.8rem;

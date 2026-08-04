@@ -23,9 +23,14 @@ class Analytics extends Controller
         $newToday = (clone $scopedLeads)->whereDate('created_at', today())->count();
 
         $bookedStatus = LeadStatus::where('name', 'like', '%book%')->first();
-        $bookedLeads = $bookedStatus
-            ? (clone $scopedLeads)->where('lead_status_id', $bookedStatus->id)->count()
-            : 0;
+        if ($bookedStatus) {
+            $bookedLeads = (clone $scopedLeads)->where('lead_status_id', $bookedStatus->id)->count();
+        } else {
+            $bookedResponse = \App\Models\StatusSource::where('response', 'like', '%book%')->first();
+            $bookedLeads = $bookedResponse
+                ? (clone $scopedLeads)->where('lead_response_id', $bookedResponse->id)->count()
+                : 0;
+        }
 
         $conversionRate = $totalLeads > 0
             ? round(($bookedLeads / $totalLeads) * 100, 1)
@@ -43,7 +48,7 @@ class Analytics extends Controller
         $monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
         $leadsMonthly = [
             'labels' => $monthNames,
-            'data'   => array_map(fn($m) => $monthlyRaw[$m] ?? 0, range(1, 12)),
+            'data'   => array_map(fn($m) => (int) ($monthlyRaw[$m] ?? 0), range(1, 12)),
         ];
 
         // Leads by Status
@@ -56,7 +61,7 @@ class Analytics extends Controller
 
         $leadsByStatus = [
             'labels' => $statusGroups->map(fn($r) => $r->leadStatus?->name ?? 'Unknown')->values()->toArray(),
-            'data'   => $statusGroups->pluck('count')->values()->toArray(),
+            'data'   => $statusGroups->map(fn($r) => (int) $r->count)->values()->toArray(),
         ];
 
         // Leads by Source
@@ -71,7 +76,7 @@ class Analytics extends Controller
 
         $leadsBySource = [
             'labels' => $sourceGroups->map(fn($r) => $r->leadSource?->campaign ?? 'Unknown')->values()->toArray(),
-            'data'   => $sourceGroups->pluck('count')->values()->toArray(),
+            'data'   => $sourceGroups->map(fn($r) => (int) $r->count)->values()->toArray(),
         ];
 
         // Leads by Segment
@@ -84,7 +89,7 @@ class Analytics extends Controller
 
         $leadsBySegment = [
             'labels' => $segmentGroups->map(fn($r) => $r->segment?->name ?? 'Unknown')->values()->toArray(),
-            'data'   => $segmentGroups->pluck('count')->values()->toArray(),
+            'data'   => $segmentGroups->map(fn($r) => (int) $r->count)->values()->toArray(),
         ];
 
         // Top Vehicle Models
@@ -99,7 +104,7 @@ class Analytics extends Controller
 
         $topVehicleModels = [
             'labels' => $modelGroups->map(fn($r) => $r->vehicleModel?->name ?? 'Unknown')->values()->toArray(),
-            'data'   => $modelGroups->pluck('count')->values()->toArray(),
+            'data'   => $modelGroups->map(fn($r) => (int) $r->count)->values()->toArray(),
         ];
 
         // Dashboard follow-up list (hidden for sales consultants)

@@ -95,6 +95,9 @@
 
           foreach ($slugs as $slug) {
               if ($currentRouteName === $slug || str_starts_with($currentRouteName, $slug)) {
+                  if ($slug === 'employee' && $currentRouteName === 'employee.hierarchy') {
+                      continue;
+                  }
                   $activeClass = isset($menu->submenu) ? 'active open' : 'active';
                   break;
               }
@@ -103,6 +106,9 @@
           if (empty($activeClass) && isset($menu->submenu)) {
               foreach ($menu->submenu as $child) {
                   if (isset($child->slug) && ($currentRouteName === $child->slug || str_starts_with($currentRouteName, $child->slug))) {
+                      if ($child->slug === 'employee' && $currentRouteName === 'employee.hierarchy') {
+                          continue;
+                      }
                       $activeClass = 'active open';
                       break;
                   }

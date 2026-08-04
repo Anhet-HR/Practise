@@ -21,7 +21,7 @@
         </thead>
         <tbody>
             @forelse($lead->tasks as $task)
-                <tr>
+                <tr class="task-priority-{{ $task->priority }}">
                     <td>{{ $task->title }}</td>
                     <td>{{ $task->due_date ? $task->due_date->format('d/m/Y') : '-' }}</td>
                     <td>

@@ -8,7 +8,7 @@
     "src": "_index.html"
   },
   "resources/assets/css/demo.css": {
-    "file": "assets/demo-B2ip-gPH.css",
+    "file": "assets/demo-kASxDmGZ.css",
     "src": "resources/assets/css/demo.css",
     "isEntry": true
   },
@@ -19,7 +19,7 @@
     "isEntry": true
   },
   "resources/assets/js/dashboards-analytics.js": {
-    "file": "assets/dashboards-analytics-2GdtvCmv.js",
+    "file": "assets/dashboards-analytics-Djm6KtgJ.js",
     "name": "dashboards-analytics",
     "src": "resources/assets/js/dashboards-analytics.js",
     "isEntry": true
@@ -69,12 +69,6 @@
   "resources/assets/vendor/fonts/iconify/iconify.css": {
     "file": "assets/iconify-DDZnTNbY.css",
     "src": "resources/assets/vendor/fonts/iconify/iconify.css",
-    "isEntry": true
-  },
-  "resources/assets/vendor/fonts/iconify/iconify.js": {
-    "file": "assets/iconify-C8wdrYoI.js",
-    "name": "iconify",
-    "src": "resources/assets/vendor/fonts/iconify/iconify.js",
     "isEntry": true
   },
   "resources/assets/vendor/js/bootstrap.js": {
@@ -190,8 +184,7 @@
     "isEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-l0sNRNKZ.js",
-    "name": "app",
+    "file": "assets/app-uGuvKzbx.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },

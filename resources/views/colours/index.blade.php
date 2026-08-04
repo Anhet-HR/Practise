@@ -138,11 +138,41 @@
                 </thead>
                 <tbody>
                     @forelse($colours as $colour)
+                        @php
+                            $colorMap = [
+                                'red' => '#e31837',
+                                'crimson' => '#e31837',
+                                'black' => '#1c1c1f',
+                                'white' => '#ffffff',
+                                'silver' => '#d1d1d6',
+                                'grey' => '#8e8e93',
+                                'gray' => '#8e8e93',
+                                'blue' => '#0056b3',
+                                'gold' => '#ffcc00',
+                                'bronze' => '#a2845e',
+                                'beige' => '#e5d3b3',
+                                'copper' => '#b25038',
+                                'orange' => '#ff9500',
+                                'green' => '#1e7e34',
+                                'brown' => '#9c7c5d'
+                            ];
+                            $normName = strtolower(trim($colour->name));
+                            $hex = '#8592a3'; // default bootstrap grey
+                            foreach ($colorMap as $key => $val) {
+                                if (strpos($normName, $key) !== false) {
+                                    $hex = $val;
+                                    break;
+                                }
+                            }
+                            $isLightColor = ($hex === '#ffffff' || $hex === '#d1d1d6' || $hex === '#e5d3b3');
+                            $borderStyle = $isLightColor ? 'border: 1px solid rgba(28, 28, 31, 0.15) !important;' : '';
+                            $textColor = $isLightColor ? '#1c1c1f' : '#ffffff';
+                        @endphp
                         <tr>
                             <td>
                                 <div class="d-flex align-items-center">
                                     <div class="avatar avatar-sm me-2">
-                                        <div class="avatar-initial bg-primary rounded-circle">
+                                        <div class="avatar-initial rounded-circle" style="background-color: {{ $hex }} !important; color: {{ $textColor }} !important; {{ $borderStyle }} font-weight: 600;">
                                             {{ strtoupper(substr($colour->name, 0, 2)) }}
                                         </div>
                                     </div>

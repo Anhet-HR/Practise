@@ -12,7 +12,7 @@
 
 @section('page-script')
 <script>
-  const dashboardData = {
+  window.dashboardData = {
     leadsMonthly:    @json($leadsMonthly),
     leadsByStatus:   @json($leadsByStatus),
     leadsBySource:   @json($leadsBySource),

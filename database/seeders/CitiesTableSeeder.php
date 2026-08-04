@@ -142,6 +142,15 @@ class CitiesTableSeeder extends Seeder
                 City::create(['district_id' => $tiruvallur->id, 'name' => $city, 'status' => 'active']);
             }
         }
+
+        // Nilgiris District
+        $nilgiris = District::where('state_id', $tamilNadu->id)->where('name', 'Nilgiris')->first();
+        if ($nilgiris) {
+            $cities = ['Ooty', 'Coonoor'];
+            foreach ($cities as $city) {
+                City::create(['district_id' => $nilgiris->id, 'name' => $city, 'status' => 'active']);
+            }
+        }
     }
 
     private function seedOtherMajorCities()

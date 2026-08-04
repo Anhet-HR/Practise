@@ -120,8 +120,9 @@ class LeadController extends Controller
             $leadStatuses = LeadStatus::all();
             $companies = $this->getScopedCompaniesForUser($authUser);
             $statusSources = StatusSource::with('leadStatus')->get();
+            $enquiryTypes = EnquiryType::all();
 
-            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses', 'companies', 'statusSources'));
+            return view('lead.index', compact('leadTypes', 'leadSources', 'leadStatuses', 'companies', 'statusSources', 'enquiryTypes'));
         } catch (Exception $e) {
             Log::error('Error loading leads index: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Unable to load leads. Please try again later.');
@@ -200,6 +201,10 @@ class LeadController extends Controller
             $query->where('lead_response_id', $request->lead_response_id);
         }
 
+        if ($request->filled('enquiry_type_id')) {
+            $query->where('enquiry_type_id', $request->enquiry_type_id);
+        }
+
         $dateFrom = $this->normalizeLeadListDateInput($request->input('date_from'));
         $dateTo = $this->normalizeLeadListDateInput($request->input('date_to'));
         if ($dateFrom && $dateTo && strcmp($dateFrom, $dateTo) > 0) {
@@ -276,6 +281,10 @@ class LeadController extends Controller
 
         if ($request->filled('lead_response_id')) {
             $query->where('lead_response_id', $request->lead_response_id);
+        }
+
+        if ($request->filled('enquiry_type_id')) {
+            $query->where('enquiry_type_id', $request->enquiry_type_id);
         }
 
         $dateFrom = $this->normalizeLeadListDateInput($request->input('date_from'));
@@ -1259,6 +1268,7 @@ class LeadController extends Controller
                         'email' => $employee->user->email ?? '',
                     ];
                 })
+                ->sortBy('name')
                 ->values();
 
             return response()->json($teleCallers);
@@ -1503,7 +1513,7 @@ class LeadController extends Controller
                     'name'  => $e->user->name,
                     'email' => $e->user->email ?? '',
                 ];
-            })->values();
+            })->sortBy('name')->values();
 
             $salesConsultants = $employees->filter(function ($e) {
                 return $e->user->hasRole('sales-consultant');
@@ -1513,7 +1523,7 @@ class LeadController extends Controller
                     'name'  => $e->user->name,
                     'email' => $e->user->email ?? '',
                 ];
-            })->values();
+            })->sortBy('name')->values();
 
             return response()->json([
                 'tele_callers'      => $teleCallers,
@@ -1598,6 +1608,7 @@ class LeadController extends Controller
                 'name'  => $e->user->name,
                 'email' => $e->user->email ?? '',
             ])
+            ->sortBy('name')
             ->values();
     }
 
